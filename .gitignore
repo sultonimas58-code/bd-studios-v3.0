@@ -58,3 +58,9 @@ scripts/perf/reports/
 
 # generated ONNX Runtime Web assets (copied from the pinned package at build time)
 /public/onnxruntime/
+
+# Android local build outputs and machine-specific SDK path
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties

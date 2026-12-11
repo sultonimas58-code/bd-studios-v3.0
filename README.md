@@ -51,6 +51,10 @@ Core FFmpeg.wasm single-thread dan multi-thread versi 0.12.10, worker, serta ber
 
 Core FFmpeg menggunakan lisensi GPL-2.0-or-later. Teks lisensi lengkap ada di `public/ffmpeg/LICENSE-GPL-2.0-or-later.txt`, dan catatan atribusi serta dependency tersedia di `docs/THIRD_PARTY_NOTICES.md`.
 
+## Aplikasi Android native
+
+Repo ini juga memuat source Android native BD Studios v3.4 di `android/`. Aplikasi dibangun terpisah dari Next.js dan tidak memerlukan penerbitan situs melalui Manus. Lihat [panduan build dan audit Android](android/README.md). APK debug yang dapat dipasang disimpan di [`release-apk/BD-Studios-v3.4-debug.apk`](release-apk/BD-Studios-v3.4-debug.apk); batas fitur dan status uji perangkat dijelaskan di panduan tersebut.
+
 ## Fitur fondasi BD Cut 2
 
 Editor mencakup pemrosesan FFmpeg.wasm lokal, trim, gabung klip, crop/framing, ukuran dan format output, rotasi, penyesuaian gambar, teks dan overlay, musik/audio, kecepatan, preset ekspor, batch export, undo/redo, serta jalur Real-ESRGAN ONNX yang dipilih saat ekspor. Ketersediaan format dan performa bergantung pada dukungan codec, memori, dan kemampuan perangkat.
