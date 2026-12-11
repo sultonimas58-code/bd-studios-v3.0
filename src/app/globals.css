@@ -60,14 +60,14 @@
   /* Secondary controls */
   --control: var(--slate);
 
-  /* Film red, deepened slightly so white text passes AA (5.6:1). */
-  --accent: #c42f3a;
-  --accent-hover: #a8242e;
-  --accent-muted: rgba(196, 47, 58, 0.09);
-  --accent-text: #a8242e;
+  /* BD violet brand accent, with white text at accessible contrast. */
+  --accent: #6d28d9;
+  --accent-hover: #5b21b6;
+  --accent-muted: rgba(109, 40, 217, 0.1);
+  --accent-text: #5b21b6;
   --on-accent: #ffffff;
-  --film-600: #c42f3a;
-  --film-400: #de5560;
+  --film-600: #6d28d9;
+  --film-400: #8b5cf6;
 
   --focus: var(--slate);
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
@@ -131,13 +131,13 @@
   --on-selected: var(--ink);
   --control: #3a4350;
 
-  --accent: #d0343f;
-  --accent-hover: #e0464f;
-  --accent-muted: rgba(208, 52, 63, 0.14);
-  --accent-text: #f08088;
+  --accent: #7c3aed;
+  --accent-hover: #8b5cf6;
+  --accent-muted: rgba(124, 58, 237, 0.18);
+  --accent-text: #c4b5fd;
   --on-accent: #ffffff;
-  --film-600: #d0343f;
-  --film-400: #f08088;
+  --film-600: #8b5cf6;
+  --film-400: #c4b5fd;
 
   --focus: var(--ivory);
 

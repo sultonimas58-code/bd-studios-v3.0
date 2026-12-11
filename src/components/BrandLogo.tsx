@@ -9,10 +9,10 @@ interface BrandLogoProps {
 export default function BrandLogo({ className, size = 32 }: BrandLogoProps) {
   return (
     <Image
-      src="/brand/bd-cut3-logo.webp"
+      src="/brand/bd-studios-logo.png"
       width={size}
       height={size}
-      alt="Logo BD Cut Studio"
+      alt="Logo BD Studios"
       unoptimized
       className={cn("shrink-0 rounded-md object-contain", className)}
     />

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Settings } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle, ContrastToggle } from "./ThemeToggle";
@@ -42,11 +42,14 @@ export function AppHeaderProvider({ children }: { children: ReactNode }) {
             )}
             <Link href="/" className="bd-brand-link" aria-label="Beranda BD Cut 3">
               <BrandLogo size={38} className="bd-brand-logo" />
-              <span className="bd-brand-name">BD <strong>CUT</strong><small>STUDIO 3</small></span>
+              <span className="bd-brand-name">BD <strong>STUDIOS</strong><small>APPS</small></span>
             </Link>
           </div>
 
           <div className="bd-header-actions" aria-label="Pengaturan aplikasi">
+            <Link href="/settings" className="bd-icon-button" aria-label="Buka pengaturan" title="Pengaturan">
+              <Settings size={19} aria-hidden="true" />
+            </Link>
             <LanguageToggle />
             <ThemeToggle />
             <span className="hidden sm:inline-flex"><ContrastToggle /></span>
