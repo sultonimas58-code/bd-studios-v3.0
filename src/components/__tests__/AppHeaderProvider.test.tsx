@@ -5,7 +5,7 @@ import { LanguageProvider } from "../LanguageProvider";
 import { ThemeProvider } from "../ThemeProvider";
 
 describe("AppHeaderProvider", () => {
-  it("renders its header and the route content beneath it", () => {
+  it("keeps route content isolated; each route renders its own header", () => {
     render(
       <LanguageProvider>
         <ThemeProvider>
@@ -16,7 +16,7 @@ describe("AppHeaderProvider", () => {
       </LanguageProvider>,
     );
 
-    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(screen.getByTestId("route-content")).toHaveTextContent("Editor BD Cut 3");
   });
 });

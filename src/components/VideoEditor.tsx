@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import Link from "next/link";
 import { useVideoEditor } from "@/hooks/useVideoEditor";
 import { TextOverlay, isAudioFormat } from "@/lib/types";
 import FileUpload from "./FileUpload";
@@ -50,7 +51,6 @@ import {
   House,
   ShieldCheck,
 } from "lucide-react";
-import OnboardingTour from "./OnboardingTour";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import HistoryControls from "./HistoryControls";
 import { RecoveryNotice } from "./RecoveryNotice";
@@ -62,7 +62,7 @@ import JoinClips from "./JoinClips";
 import { useJoinClips } from "@/hooks/useJoinClips";
 import { useAppHeader } from "./AppHeader";
 import SubtitleControl from "./SubtitleControl";
-import EditorToolDock, { type PanelTarget } from "./EditorToolDock";
+import EditorToolDock, { type EditorToolLabel, type PanelTarget } from "./EditorToolDock";
 
 /**
  * Collapsible tool section. The panel animates open and closed through grid
@@ -93,7 +93,7 @@ function AccordionSection({
 }) {
   const sectionRef = useRef<HTMLDivElement>(null);
   return (
-    <div ref={sectionRef}>
+    <div ref={sectionRef} data-editor-accordion data-open={isOpen ? "true" : "false"}>
       <h3>
         <button
           type="button"
@@ -334,7 +334,7 @@ export default function VideoEditor() {
   const [cropAspect, setCropAspect] = useState<CropAspectId>("free");
   const [openSections, setOpenSections] = useState({
     profile: false,
-    resize: true,
+    resize: false,
     trim: false,
     crop: false,
     rotation: false,
@@ -347,17 +347,43 @@ export default function VideoEditor() {
     batch: false,
     export: false,
   });
+  const [activeTool, setActiveTool] = useState<EditorToolLabel | null>(null);
   // Overlay settings are part of the undoable edit and the saved project
   // (useVideoEditor), so they aren't persisted separately here.
 
   const toggleSection = (key: keyof typeof openSections) =>
-    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
-  const openToolPanel = (target: PanelTarget) => {
+    setOpenSections((prev) => {
+      const nextOpen = !prev[key];
+      return Object.fromEntries(Object.keys(prev).map((item) => [item, nextOpen && item === key])) as typeof prev;
+    });
+  const openToolPanel = (target: PanelTarget, label: EditorToolLabel) => {
     if (!file) return;
-    setOpenSections((prev) => ({ ...prev, [target]: true }));
+    const nextTool = activeTool === label ? null : label;
+    const sectionForTool: Record<EditorToolLabel, keyof typeof openSections> = {
+      Trim: "trim",
+      Musik: "audio",
+      Filter: "adjust",
+      Animasi: "adjust",
+      Teks: "text",
+      Overlay: "overlay",
+      Kecepatan: "audio",
+      Subtitle: "subtitle",
+      "Peningkat HD": "export",
+      "Latar belakang": "resize",
+      Volume: "audio",
+      Playback: "audio",
+      Mirror: "rotation",
+      Potong: "crop",
+    };
+    const section = sectionForTool[label] ?? target;
+    setActiveTool(nextTool);
+    setOpenSections((prev) => Object.fromEntries(
+      Object.keys(prev).map((key) => [key, nextTool !== null && key === section])
+    ) as typeof prev);
+    if (nextTool === null) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(() => {
-      document.getElementById(`${target}-header`)?.scrollIntoView({
+      document.getElementById(`${section}-header`)?.scrollIntoView({
         behavior: reduceMotion ? "auto" : "smooth",
         block: "center",
       });
@@ -475,7 +501,6 @@ export default function VideoEditor() {
         summary={output.summary}
         notice={exportNotice}
       />
-      <OnboardingTour />
 
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         {status === "exporting" && progress % 10 === 0 && `Exporting video: ${progress}%`}
@@ -486,35 +511,19 @@ export default function VideoEditor() {
       <div
         data-mobile-home={!file ? "true" : "false"}
         className={cn(
-          "mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8",
+          "mx-auto w-full max-w-[1080px] flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6",
           // Reserve space on mobile so the fixed export bar never covers content.
           file && "max-lg:pb-28"
         )}
       >
-        {file ? (
-          <h1 className="sr-only">BD Cut Studio video editor</h1>
-        ) : (
-          // Editorial opening: the headline rises line by line out of a mask,
-          // as the reference's titles do. Copy stays plain and functional.
-          <header className="mb-8 grid gap-5 sm:mb-12 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-end lg:gap-8">
-            <h1 className="display text-[2.125rem] sm:text-5xl xl:text-6xl">
-              <span className="line-mask"><span>BD Cut 3</span></span>
-              <span className="line-mask" style={{ "--enter-delay": "90ms" } as React.CSSProperties}><span>Studio Video</span></span>
-            </h1>
-            <p
-              className="enter max-w-sm text-sm leading-6 text-[var(--text-secondary)]"
-              style={{ "--enter-delay": "260ms" } as React.CSSProperties}
-            >
-              Editor video lokal BD Studios Blitar. Tambahkan video atau gambar, edit, lalu ekspor langsung dari perangkat.
-            </p>
-          </header>
-        )}
+        <div className="mb-4 flex items-center justify-between">
+          <Link href="/" className="btn btn-ghost btn-sm">← Kembali ke Beranda</Link>
+          <h1 className="text-base font-semibold sm:text-lg">Ruang Kerja Editor</h1>
+        </div>
 
-        <EditorToolDock enabled={Boolean(file)} onSelectAction={openToolPanel} />
-
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+        <div className="grid grid-cols-1 gap-5 lg:items-start lg:gap-5">
           {/* ── Workspace: preview first, then the tools that change it ── */}
-          <div className="min-w-0 space-y-8">
+          <div className="min-w-0 space-y-5">
             {!file && recovery && <RecoveryNotice recovery={recovery} onDiscard={discardRecovery} />}
             {!file && <PrivacyBanner />}
 
@@ -591,8 +600,12 @@ export default function VideoEditor() {
               </div>
             )}
 
+            {file && <EditorToolDock enabled activeLabel={activeTool} onSelectAction={openToolPanel} />}
+            {!file && <EditorToolDock enabled={false} activeLabel={null} onSelectAction={openToolPanel} />}
+
             {file && (
               <section
+                data-editor-single-panel
                 aria-labelledby="edit-heading"
                 inert={isProcessing}
                 className={cn(
@@ -815,8 +828,8 @@ export default function VideoEditor() {
                       (3)
                     </span>
                   )}
-                  <h2 id="output-heading" className="serif text-2xl leading-none">
-                    Ekspor
+                  <h2 id="output-heading" className="text-xl leading-none">
+                    Pilihan Ekspor
                   </h2>
                 </div>
                 <div className="flex items-center gap-1">

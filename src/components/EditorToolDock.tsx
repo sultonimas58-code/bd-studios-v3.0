@@ -1,21 +1,21 @@
 "use client";
 
 import {
+  ArrowLeftRight,
   Captions,
   Crop,
   Download,
   Layers,
   Music2,
-  RotateCw,
+  RotateCcw,
   Scissors,
   SlidersHorizontal,
   Sparkles,
   Type,
   Volume2,
+  Gauge,
   type LucideIcon,
 } from "lucide-react";
-
-export type PanelTarget = "trim" | "audio" | "adjust" | "text" | "overlay" | "subtitle" | "export" | "resize";
 
 export const EDITOR_TOOL_ORDER = [
   "Trim",
@@ -28,71 +28,72 @@ export const EDITOR_TOOL_ORDER = [
   "Subtitle",
   "Peningkat HD",
   "Latar belakang",
+  "Volume",
+  "Playback",
+  "Mirror",
+  "Potong",
 ] as const;
 
+export type EditorToolLabel = (typeof EDITOR_TOOL_ORDER)[number];
+export type PanelTarget = "trim" | "audio" | "adjust" | "text" | "overlay" | "subtitle" | "export" | "resize" | "crop";
+
 type Tool = {
-  label: (typeof EDITOR_TOOL_ORDER)[number];
+  label: EditorToolLabel;
   icon: LucideIcon;
   target: PanelTarget | null;
-  unavailableHint?: string;
+  hint?: string;
 };
 
 const TOOLS: Tool[] = [
   { label: "Trim", icon: Scissors, target: "trim" },
   { label: "Musik", icon: Music2, target: "audio" },
   { label: "Filter", icon: SlidersHorizontal, target: "adjust" },
-  { label: "Animasi", icon: Sparkles, target: null, unavailableHint: "Animasi klip dan layer belum tersedia." },
+  { label: "Animasi", icon: Sparkles, target: null, hint: "Animasi klip/layer belum diterapkan ke ekspor." },
   { label: "Teks", icon: Type, target: "text" },
   { label: "Overlay", icon: Layers, target: "overlay" },
-  { label: "Kecepatan", icon: RotateCw, target: "audio" },
+  { label: "Kecepatan", icon: Gauge, target: "audio" },
   { label: "Subtitle", icon: Captions, target: "subtitle" },
   { label: "Peningkat HD", icon: Download, target: "export" },
-  { label: "Latar belakang", icon: Crop, target: "resize", unavailableHint: "Warna dan gambar latar belum tersedia; yang ada baru pengaturan ukuran/framing." },
+  { label: "Latar belakang", icon: Crop, target: "resize", hint: "Saat ini membuka rasio/framing; warna atau gambar latar belum tersedia." },
+  { label: "Volume", icon: Volume2, target: "audio" },
+  { label: "Playback", icon: RotateCcw, target: null, hint: "Reverse belum diterapkan ke ekspor." },
+  { label: "Mirror", icon: ArrowLeftRight, target: null, hint: "Mirror belum diterapkan ke ekspor." },
+  { label: "Potong", icon: Crop, target: "crop" },
 ];
 
 export default function EditorToolDock({
   enabled,
+  activeLabel,
   onSelectAction,
 }: {
   enabled: boolean;
-  onSelectAction: (target: PanelTarget) => void;
+  activeLabel: EditorToolLabel | null;
+  onSelectAction: (target: PanelTarget, label: EditorToolLabel) => void;
 }) {
   return (
-    <nav
-      aria-label="Menu editor video"
-      className="mb-6 border-y border-[var(--border)] py-3"
-      data-testid="editor-tool-dock"
-    >
-      <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-0.5 pb-1 [scrollbar-width:thin]">
-        {TOOLS.map(({ label, icon: Icon, target, unavailableHint }) => {
-          const unavailable = !target;
-          const disabled = !enabled || unavailable;
+    <nav aria-label="Menu editor video" className="bd-editor-dock" data-testid="editor-tool-dock">
+      <div className="bd-editor-tool-list">
+        {TOOLS.map(({ label, icon: Icon, target, hint }) => {
+          const disabled = !enabled || target === null;
           return (
             <button
               key={label}
               type="button"
               disabled={disabled}
-              title={unavailableHint ?? (enabled ? `Buka ${label}` : "Pilih media untuk mengaktifkan alat editor.")}
-              aria-label={unavailableHint ? `${label}. ${unavailableHint}` : label}
-              onClick={() => target && onSelectAction(target)}
-              className="flex min-h-14 min-w-[74px] snap-start flex-col items-center justify-center gap-1.5 rounded-xl border border-transparent px-3 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-45"
+              aria-pressed={activeLabel === label}
+              aria-label={label}
+              onClick={() => target && onSelectAction(target, label)}
+              className="bd-editor-tool"
+              title={!enabled ? "Pilih video untuk mengaktifkan alat editor." : hint ?? `Buka ${label}`}
             >
-              <Icon size={18} aria-hidden="true" />
-              <span className="whitespace-nowrap">{label}</span>
+              <Icon size={19} aria-hidden="true" />
+              <span>{label}</span>
             </button>
           );
         })}
       </div>
-      {!enabled && (
-        <p className="mt-1 px-1 text-xs text-[var(--muted)]">
-          Pilih video untuk membuka alat editor.
-        </p>
-      )}
-      {enabled && (
-        <p className="mt-1 px-1 text-xs text-[var(--muted)]">
-          Animasi serta latar warna/gambar belum tersedia. Fitur tersebut tidak diaktifkan sebagai kontrol palsu.
-        </p>
-      )}
+      {!enabled && <p className="bd-editor-dock-hint">Pilih video untuk membuka alat editor.</p>}
+      {enabled && <p className="bd-editor-dock-hint">Animasi, mirror, reverse, dan latar warna/gambar belum tersedia sebagai hasil ekspor.</p>}
     </nav>
   );
 }

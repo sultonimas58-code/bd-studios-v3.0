@@ -23,14 +23,10 @@
 
 /* ── Light: warm ivory ── */
 :root {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  /* Set by next/font in layout.tsx (self-hosted at build time). The fallback
-     stack keeps headings serif if the font file hasn't arrived yet. */
-  --font-serif: var(--font-cormorant), "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype",
-    Palatino, Georgia, serif;
-  --font-serif-italic: var(--font-cormorant-italic), var(--font-serif);
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "BD Studio Geist", Arial, sans-serif;
+  --font-serif: var(--font-sans);
+  --font-serif-italic: var(--font-sans);
+  --font-mono: var(--font-sans);
 
   /* Palette (reference values; use the semantic tokens below in components) */
   --ink: #0a0a0a;
@@ -677,6 +673,58 @@ html[data-privacy-dismissed] [data-privacy-banner] {
       visibility 0s;
   }
 
+  .bd-editor-dock {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    padding: 0.5rem;
+  }
+  .bd-editor-tool-list {
+    display: flex;
+    gap: 0.35rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding-bottom: 0.2rem;
+  }
+  .bd-editor-tool {
+    display: flex;
+    min-width: 4.5rem;
+    min-height: 3.6rem;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    padding: 0.4rem;
+    color: var(--text-secondary);
+    font-size: 0.68rem;
+  }
+  .bd-editor-tool[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-muted);
+    color: var(--accent-text);
+  }
+  .bd-editor-tool:disabled { cursor: not-allowed; opacity: 0.42; }
+  .bd-editor-dock-hint { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.68rem; }
+  [data-editor-single-panel] [data-editor-accordion][data-open="false"] { display: none; }
+  .frame-reveal:fullscreen {
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    aspect-ratio: auto;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 0;
+    background: #000;
+  }
+  .frame-reveal:fullscreen > video { width: 100%; height: 100%; object-fit: contain; }
+
   /* ── Entrances (run once when an element mounts) ── */
   /* Fade and rise. Stagger with style={{ "--enter-delay": "120ms" }}. */
   .enter {
@@ -1075,4 +1123,123 @@ html[data-native-android="true"] [id] {
   .bd-header-actions select { max-width: 88px; min-height: 36px; padding-inline: 7px; font-size: 11px; }
   .bd-about-contact { grid-template-columns: 1fr; gap: 34px; padding-block: 42px; }
   .bd-contact-section { padding-left: 0; }
+}
+
+
+/* BD Studios Apps · official violet visual system */
+:root {
+  --brand-violet: #7c25ec;
+  --brand-purple: #a12bff;
+  --brand-cyan: #31d7f5;
+  --accent: #7628e8;
+  --accent-hover: #5c18c9;
+  --accent-muted: rgba(118, 40, 232, 0.14);
+  --accent-text: #5b1bb5;
+  --film-600: #7628e8;
+  --film-400: #9b5cf6;
+}
+
+.dark {
+  --accent: #8b3df1;
+  --accent-hover: #a15cf5;
+  --accent-muted: rgba(139, 61, 241, 0.2);
+  --accent-text: #d0b4ff;
+  --film-600: #8b3df1;
+  --film-400: #c19bff;
+}
+
+.bd-home-shell {
+  min-height: min(100svh, 1100px);
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 70% 16%, rgba(184, 37, 255, 0.5), transparent 37%),
+    radial-gradient(ellipse at 16% 82%, rgba(52, 68, 255, 0.33), transparent 44%),
+    linear-gradient(135deg, #17052f 0%, #351071 44%, #17114b 100%);
+}
+.bd-home-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: min(100%, 1280px);
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 auto;
+  padding: 12px clamp(16px, 4vw, 40px);
+  border-bottom: 1px solid rgba(255,255,255,.11);
+  background: rgba(13, 5, 35, .22);
+  backdrop-filter: blur(14px);
+}
+.bd-home-brand { display: inline-flex; min-width: 0; align-items: center; gap: 12px; color: #fff; text-decoration: none; }
+.bd-home-logo { border-radius: 13px; box-shadow: 0 5px 26px rgba(163, 39, 255, .38); }
+.bd-home-brand-copy { display: grid; line-height: 1.05; letter-spacing: .08em; }
+.bd-home-brand-copy strong { font-size: clamp(13px, 2vw, 17px); font-weight: 800; }
+.bd-home-brand-copy > span { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 11px; font-weight: 700; letter-spacing: .17em; }
+.bd-home-brand-copy small { border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 3px 7px; color: rgba(255,255,255,.78); font-size: 9px; letter-spacing: .04em; }
+.bd-home-settings { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; background: rgba(18,7,55,.48); color: #fff; transition: transform .16s ease, background .16s ease; }
+.bd-home-settings:hover { transform: rotate(12deg); background: rgba(124,37,236,.56); }
+.bd-home-hero { position: relative; display: grid; width: min(100%, 1180px); min-height: min(820px, calc(100svh - 76px)); grid-template-columns: minmax(0, 1fr) minmax(270px, .92fr); align-items: center; gap: clamp(18px, 5vw, 72px); margin: 0 auto; padding: clamp(28px, 6vw, 74px) clamp(18px, 5vw, 60px); }
+.bd-home-orbit { position: absolute; z-index: 0; pointer-events: none; border: 1px solid rgba(216, 157, 255, .19); border-radius: 50%; }
+.bd-home-orbit-one { top: 9%; right: -13%; width: min(56vw, 650px); aspect-ratio: 1; box-shadow: 0 0 80px rgba(141, 43, 244, .18), inset 0 0 50px rgba(141, 43, 244, .08); }
+.bd-home-orbit-two { bottom: 2%; left: -15%; width: min(43vw, 500px); aspect-ratio: 1; border-color: rgba(47, 216, 245, .18); }
+.bd-home-film-art { position: relative; z-index: 1; display: grid; width: min(100%, 440px); aspect-ratio: 1; place-items: center; justify-self: center; border: 1px solid rgba(255,255,255,.16); border-radius: 31% 69% 56% 44% / 39% 39% 61% 61%; background: linear-gradient(145deg, rgba(154,48,255,.58), rgba(35,20,103,.77) 58%, rgba(9,8,42,.72)); box-shadow: 0 28px 90px rgba(3,2,30,.43), inset 0 1px rgba(255,255,255,.22); transform: rotate(-5deg); }
+.bd-home-film-art::before { position: absolute; inset: 7%; border: 1px solid rgba(255,255,255,.13); border-radius: inherit; content: ""; }
+.bd-home-film-icon { position: absolute; right: 8%; bottom: 10%; width: 39%; height: 39%; color: rgba(231,196,255,.8); filter: drop-shadow(0 8px 24px rgba(7,2,41,.52)); }
+.bd-home-clapper-icon { position: absolute; top: 8%; left: 8%; width: 31%; height: 31%; color: var(--brand-cyan); filter: drop-shadow(0 0 20px rgba(49,215,245,.3)); }
+.bd-home-mark { position: relative; width: 43%; height: auto; border-radius: 22%; box-shadow: 0 16px 55px rgba(0,0,0,.34); transform: rotate(5deg); }
+.bd-home-copy { position: relative; z-index: 1; max-width: 530px; justify-self: start; }
+.bd-home-kicker { margin: 0 0 13px; color: #d6b2ff; font-size: 11px; font-weight: 800; letter-spacing: .22em; }
+.bd-home-copy h1 { margin: 0; color: #fff; font-size: clamp(2.2rem, 5.3vw, 4.8rem); font-weight: 850; letter-spacing: -.055em; line-height: .99; }
+.bd-home-description { max-width: 40ch; margin: 18px 0 0; color: rgba(255,255,255,.78); font-size: clamp(15px, 1.6vw, 18px); line-height: 1.7; }
+.bd-start-button { display: inline-flex; min-width: 190px; min-height: 56px; align-items: center; justify-content: center; gap: 12px; margin-top: 30px; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; background: linear-gradient(105deg, #8829ef, #c12af6); box-shadow: 0 14px 32px rgba(110, 29, 204, .38), inset 0 1px rgba(255,255,255,.28); color: #fff; font-size: 16px; font-weight: 800; text-decoration: none; transition: transform .15s ease, filter .15s ease; }
+.bd-start-button:hover { transform: translateY(-2px); filter: brightness(1.09); }
+.bd-home-privacy { margin-top: 13px; color: rgba(255,255,255,.58); font-size: 12px; }
+
+.bd-settings-page { min-height: 100svh; padding: 22px clamp(16px, 4vw, 36px) 64px; background: var(--bg); }
+.bd-back-link { display: inline-flex; min-height: 42px; align-items: center; gap: 10px; border-radius: 12px; padding: 8px 11px; color: var(--text-secondary); font-size: 15px; font-weight: 700; text-decoration: none; }
+.bd-back-link:hover { background: var(--surface-2); color: var(--text); }
+.bd-settings-card { width: min(100%, 760px); overflow: hidden; margin: 20px auto 0; border: 1px solid var(--border); border-radius: 25px; background: var(--surface); box-shadow: var(--shadow-overlay); }
+.bd-settings-hero { padding: clamp(24px, 5vw, 42px); background: linear-gradient(115deg, #6520d6, #a12bea 68%, #bd37f4); color: #fff; }
+.bd-settings-hero p { margin: 0; color: rgba(255,255,255,.77); font-size: 11px; font-weight: 800; letter-spacing: .2em; }
+.bd-settings-hero h1 { margin: 11px 0 5px; font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 850; letter-spacing: -.045em; line-height: 1.04; }
+.bd-settings-hero span { color: rgba(255,255,255,.85); font-size: 15px; font-weight: 600; }
+.bd-settings-option { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: 22px clamp(18px, 4vw, 32px); border-bottom: 1px solid var(--border); }
+.bd-settings-label { display: flex; min-width: 200px; align-items: center; gap: 13px; }
+.bd-settings-label > svg { flex: 0 0 auto; color: var(--accent-text); }
+.bd-settings-label h2,.bd-about-app h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.bd-settings-label p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.bd-segmented { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.bd-segmented button { display: inline-flex; min-height: 39px; align-items: center; justify-content: center; gap: 7px; border: 1px solid transparent; border-radius: 10px; padding: 0 12px; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 700; cursor: pointer; }
+.bd-segmented button[aria-pressed="true"] { border-color: rgba(145,66,236,.38); background: var(--accent-muted); color: var(--accent-text); }
+.bd-language-select select { min-height: 43px; max-width: 100%; border: 1px solid var(--border-strong); border-radius: 11px; padding: 0 13px; background: var(--bg); color: var(--text); font: inherit; }
+.bd-about-app { padding: 24px clamp(18px, 4vw, 32px) 26px; }
+.bd-about-app > p { margin: 9px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.75; }
+.bd-about-detail { display: flex; align-items: flex-start; gap: 13px; margin-top: 22px; }
+.bd-about-detail > svg { flex: 0 0 auto; margin-top: 2px; color: var(--accent-text); }
+.bd-about-detail h3 { margin: 0; font-size: 15px; font-weight: 800; }
+.bd-about-detail p { margin: 5px 0 0; color: var(--text-secondary); font-size: 13px; line-height: 1.7; }
+.bd-creator-credit { display: grid; gap: 3px; margin-top: 24px; border-top: 1px solid var(--border); padding-top: 18px; }
+.bd-creator-credit span,.bd-creator-credit small,.bd-version-note { color: var(--muted); font-size: 12px; }
+.bd-creator-credit strong { font-size: 16px; }
+.bd-version-note { margin-top: 14px !important; }
+
+@media (max-width: 720px) {
+  .bd-home-header { min-height: 66px; }
+  .bd-home-logo { width: 42px; height: 42px; }
+  .bd-home-hero { min-height: calc(100svh - 66px); grid-template-columns: 1fr; gap: 22px; align-content: center; padding-block: 26px 48px; text-align: center; }
+  .bd-home-film-art { width: min(61vw, 315px); }
+  .bd-home-copy { justify-self: center; }
+  .bd-home-kicker { font-size: 10px; }
+  .bd-home-description { margin-inline: auto; }
+  .bd-home-privacy { max-width: 32ch; margin-inline: auto; }
+  .bd-settings-card { border-radius: 20px; }
+  .bd-settings-option { align-items: flex-start; }
+  .bd-segmented { width: 100%; }
+  .bd-segmented button { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-home-settings,.bd-start-button { transition: none; }
 }

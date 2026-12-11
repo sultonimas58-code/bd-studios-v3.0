@@ -8,7 +8,7 @@ import type { CropRect } from "@/lib/crop";
 import { outputFrame, SAFE_AREAS } from "@/lib/framing";
 import { cn } from "@/lib/utils";
 import { resolveOutputSize } from "@/lib/ffmpegArgs";
-import { Camera, Columns2, Grid3x3, Frame, SquareDashed } from "lucide-react";
+import { Camera, Columns2, Grid3x3, Frame, SquareDashed, Maximize2, Minimize2 } from "lucide-react";
 import ComparisonPreview from "./ComparisonPreview";
 import DraggableTextOverlays from "./DraggableTextOverlays";
 import { trackFeature } from "@/lib/featureTelemetry";
@@ -51,6 +51,7 @@ export default function VideoPreview({
   const [showGridOverlay, setShowGridOverlay] = useState(false);
   // Preview-only: never part of the edit, so it can't reach the export.
   const [showSafeArea, setShowSafeArea] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [sourceRatio, setSourceRatio] = useState(16 / 9);
   const [containerDimensions, setContainerDimensions] = useState({
     width: 0,
@@ -60,6 +61,23 @@ export default function VideoPreview({
   const imageDragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null);
   const [imageOverlayUrl, setImageOverlayUrl] = useState<{ file: File; url: string; aspectRatio: number } | null>(null);
   const onLoadedRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === previewContainerRef.current);
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const container = previewContainerRef.current;
+    if (!container) return;
+    try {
+      if (document.fullscreenElement === container) await document.exitFullscreen();
+      else if (container.requestFullscreen) await container.requestFullscreen();
+    } catch (error) {
+      console.warn("Fullscreen preview is unavailable in this browser.", error);
+    }
+  }, []);
   
   // Phase 1 MVP: Multi-track URL management
   const multiTrackUrlRefs = useRef<Record<string, string | null>>({});
@@ -581,6 +599,16 @@ export default function VideoPreview({
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            className="btn btn-ghost btn-sm"
+            aria-label={isFullscreen ? "Kembali ke ukuran normal" : "Layar penuh"}
+            title={isFullscreen ? "Kembali ke ukuran normal" : "Layar penuh"}
+          >
+            {isFullscreen ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+            {isFullscreen ? "Keluar layar penuh" : "Layar penuh"}
+          </button>
           <button
             type="button"
             onClick={() => {

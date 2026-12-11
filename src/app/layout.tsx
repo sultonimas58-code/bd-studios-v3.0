@@ -7,25 +7,6 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 import { AppHeaderProvider } from "@/components/AppHeader";
 import ScrollToTop from "@/components/ScrollToTop";
 import "./globals.css";
-import localFont from "next/font/local";
-
-const cormorant = localFont({
-  src: "./fonts/cormorant-garamond-upright-400-500.woff2",
-  weight: "400 500",
-  style: "normal",
-  display: "swap",
-  adjustFontFallback: "Times New Roman",
-  variable: "--font-cormorant",
-});
-const cormorantItalic = localFont({
-  src: "./fonts/cormorant-garamond-italic-400.woff2",
-  weight: "400",
-  style: "italic",
-  display: "swap",
-  preload: false,
-  adjustFontFallback: "Times New Roman",
-  variable: "--font-cormorant-italic",
-});
 
 const configuredSiteUrl =
   process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
@@ -64,7 +45,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="id" suppressHydrationWarning className={`${cormorant.variable} ${cormorantItalic.variable}`}>
+    <html lang="id" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
