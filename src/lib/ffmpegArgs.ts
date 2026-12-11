@@ -1,7 +1,7 @@
 import { EditRecipe, BackgroundMusicOptions, ImageOverlayOptions, OverlayPosition } from "./types";
 import { buildTextFilter, TEXT_FONT_FILE } from "./text-overlay";
 import { cropFilter } from "./crop";
-import { getPresetById } from "./presets";
+import { capTo1080p, getPresetById } from "./presets";
 
 // The FFmpeg command line for every export is built here and only here.
 // ffmpeg.worker.ts runs these commands; ffmpeg.ts re-exports the filter
@@ -31,7 +31,7 @@ export function resolveOutputSize(recipe: Pick<EditRecipe, "preset" | "customWid
     width = preset?.width ?? 1920;
     height = preset?.height ?? 1080;
   }
-  return { width: Math.round(width / 2) * 2, height: Math.round(height / 2) * 2 };
+  return capTo1080p(Math.round(width / 2) * 2, Math.round(height / 2) * 2);
 }
 
 /**

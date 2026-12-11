@@ -5,7 +5,7 @@
  * A profile only ever replaces the output fields of the recipe. Trims,
  * rotation, speed, audio, adjustments and overlays are never touched.
  */
-import { PRESETS } from "./presets";
+import { isWithin1080p, PRESETS } from "./presets";
 import { resolveOutputSize } from "./ffmpegArgs";
 import type { EditState } from "./editHistory";
 import { OUTPUT_FORMATS, type OutputFormat } from "./types";
@@ -123,6 +123,7 @@ export function parseSettings(raw: unknown): ProfileSettings | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.preset !== "string" || !PRESETS.some((p) => p.id === raw.preset)) return null;
   if (!int(raw.customWidth, 16, 7680) || !int(raw.customHeight, 16, 7680)) return null;
+  if (raw.preset === "custom" && !isWithin1080p(raw.customWidth as number, raw.customHeight as number)) return null;
   if (raw.framing !== "fit" && raw.framing !== "fill") return null;
   if (!FORMATS.includes(raw.format as ProfileFormat)) return null;
   if (!int(raw.quality, 18, 30)) return null;

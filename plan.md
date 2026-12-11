@@ -4,7 +4,7 @@
 
 Membangun BD Cut 3 web dengan **semua fitur produk BD Cut 2 sebagai baseline fungsional**, tetapi mengganti susunan menu, visual, dan alur kerja menjadi ruang editor BD Cut 3 seperti APK/referensi pengguna. Source BD Cut 2 menjadi fondasi teknis dan tidak dimodifikasi. Penambahan khas BD Cut 3 (timeline video/gambar, animasi, subtitle, rasio/latar dan interaksi sentuh) harus menjadi fungsi nyata di preview dan ekspor.
 
-Milestone ini hanya web; APK tidak diubah sampai versi web selesai dan dibahas terpisah. Targetnya Vercel tanpa server aplikasi, akun, atau penyimpanan media server-side. Media diproses di browser/perangkat dan hasil render hanya diunduh. Stack tetap Next.js **16.5.1** (terbaru yang terdaftar pada npm saat diperiksa), React, static export, Node, serta package manager npm yang dipin sesuai versi build environment.
+Milestone ini hanya web; APK tidak diubah sampai versi web selesai dan dibahas terpisah. Targetnya Vercel tanpa server aplikasi, akun, atau penyimpanan media server-side. Media diproses di browser/perangkat dan hasil render hanya diunduh. Resolusi output dibatasi ke **Full HD 1080p** (1920 × 1080 landscape / 1080 × 1920 portrait), tanpa pilihan 2K/4K. Stack tetap Next.js **16.5.1** (terbaru yang terdaftar pada npm saat diperiksa), React, static export, Node, serta package manager npm yang dipin sesuai versi build environment.
 
 ## Pengalaman, susunan halaman, dan fitur
 

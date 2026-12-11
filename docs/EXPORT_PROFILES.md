@@ -7,8 +7,8 @@ A profile is a named, reusable **output shape**: size, framing, container format
 ```ts
 interface ProfileSettings {
   preset: string;          // a PRESETS id, or "custom"
-  customWidth: number;     // used when preset === "custom"; 16–7680
-  customHeight: number;    // used when preset === "custom"; 16–7680
+  customWidth: number;     // used when preset === "custom"; capped to the Full HD envelope
+  customHeight: number;    // used when preset === "custom"; capped to the Full HD envelope
   framing: "fit" | "fill"; // letterbox or crop to the output shape
   format: "mp4" | "webm" | "mkv" | "gif";
   quality: number;         // CRF 18–30 (not used for GIF)
@@ -28,7 +28,7 @@ interface ExportProfile {
 
 Applying a profile therefore can't change any of those. The one exception is the existing editor rule that GIF has no audio, which turns `keepAudio` off when `format` becomes `gif`, exactly as choosing GIF by hand does. Undo restores it.
 
-**Output size.** The encoded size comes from `resolveOutputSize` in `src/lib/ffmpegArgs.ts`, the function the FFmpeg worker uses. It takes the preset's size or the custom size, rounded to even numbers. The UI, the tests and the export all read that function.
+**Output size.** The encoded size comes from `resolveOutputSize` in `src/lib/ffmpegArgs.ts`, the function the FFmpeg worker uses. It takes the preset's size or custom size, caps it to at most 1920 × 1080 landscape / 1080 × 1920 portrait, then rounds to even numbers. The UI, the tests and the export all read that function.
 
 ### Built-in profiles
 
@@ -60,8 +60,8 @@ Built-ins use **Fit**, so applying one never crops the picture without the user 
 |---|---|
 | GIF + audio | Audio is dropped (existing rule); the profile notes "GIF has no audio" |
 | GIF + quality | CRF is ignored by the GIF encoder; the profile notes "Quality isn't used for GIF" |
-| GIF wider or taller than 1080 px | Allowed, with a warning: a 6-second 1080p GIF is about 130 MB |
-| Custom size | 16–7680 px per side; odd values are rounded to even at export, and the UI shows the rounded size |
+| GIF wider or taller than 1080 px | Allowed up to the Full HD envelope, with a warning: a 6-second 1080p GIF is about 130 MB |
+| Custom size | Must fit within the Full HD envelope; odd values are rounded to even at export, and the UI shows the rounded size |
 
 ## State transitions
 

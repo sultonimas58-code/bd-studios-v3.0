@@ -25,6 +25,11 @@ describe("editorPersistence", () => {
     expect(loadPersistedRecipe(localStorage, DEFAULT_RECIPE)).toEqual(recipe);
   });
 
+  it("rejects a persisted custom recipe above the Full HD envelope", () => {
+    localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify({ ...DEFAULT_RECIPE, preset: "custom", customWidth: 2560, customHeight: 1440 }));
+    expect(loadPersistedRecipe(localStorage, DEFAULT_RECIPE)).toEqual(DEFAULT_RECIPE);
+  });
+
   it("migrates legacy settings when the canonical key is missing", () => {
     localStorage.setItem(
       LEGACY_SETTINGS_KEY,

@@ -11,7 +11,7 @@
  * or imported, is migrated to the current version and then validated in full.
  */
 import { DEFAULT_RECIPE, SPEED_STEPS } from "./constants";
-import { PRESETS } from "./presets";
+import { isWithin1080p, PRESETS } from "./presets";
 import { clampCrop, isValidCrop } from "./crop";
 import { OUTPUT_FORMATS, RECIPE_VERSION, type OverlayPosition, type TextOverlay } from "./types";
 import type { EditState, ImageOverlaySettings } from "./editHistory";
@@ -144,6 +144,11 @@ function parseRecipe(raw: unknown): EditState["recipe"] {
     fail("“preset” is not a known output size.");
   }
   const trimStart = num(raw, "trimStart", 0, Number.MAX_SAFE_INTEGER);
+  const customWidth = Math.round(num(raw, "customWidth", 16, 7680));
+  const customHeight = Math.round(num(raw, "customHeight", 16, 7680));
+  if (raw.preset === "custom" && !isWithin1080p(customWidth, customHeight)) {
+    fail("Custom output must stay within the 1080p limit.");
+  }
   let trimEnd: number | null = null;
   if (raw.trimEnd !== null) {
     trimEnd = num(raw, "trimEnd", 0, Number.MAX_SAFE_INTEGER);
@@ -163,8 +168,8 @@ function parseRecipe(raw: unknown): EditState["recipe"] {
 
   return {
     preset: raw.preset,
-    customWidth: Math.round(num(raw, "customWidth", 16, 7680)),
-    customHeight: Math.round(num(raw, "customHeight", 16, 7680)),
+    customWidth,
+    customHeight,
     framing: oneOf(raw, "framing", ["fit", "fill"] as const),
     trimStart,
     trimEnd,

@@ -22,7 +22,7 @@ describe('getPresetById', () => {
   });
 
   it('should return all PRESETS with correct structure', () => {
-    expect(PRESETS.length).toBe(16);
+    expect(PRESETS.length).toBe(14);
     PRESETS.forEach((preset) => {
       expect(preset).toHaveProperty('id');
       expect(preset).toHaveProperty('label');

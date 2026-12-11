@@ -31,7 +31,7 @@ import {
   type SourceInfo,
 } from "@/lib/project";
 import { DEFAULT_RECIPE, SPEED_STEPS } from "@/lib/constants";
-import { getPresetById } from "@/lib/presets";
+import { getPresetById, isWithin1080p } from "@/lib/presets";
 import {
   loadFFmpeg,
   exportVideo,
@@ -240,18 +240,7 @@ function validateRecipe(recipe: EditRecipe, duration: number): string | null {
         : duration > 0 && recipe.trimStart >= duration,
       "Trim start time must be earlier than the end time.",
     ],
-    [
-      recipe.preset === "custom" &&
-        (Number.isNaN(recipe.customWidth) || recipe.customWidth < 16 || recipe.customWidth > 7680),
-      "Width must be between 16px and 7680px.",
-    ],
-    [
-      recipe.preset === "custom" &&
-        (Number.isNaN(recipe.customHeight) ||
-          recipe.customHeight < 16 ||
-          recipe.customHeight > 7680),
-      "Height must be between 16px and 7680px.",
-    ],
+    [recipe.preset === "custom" && !isWithin1080p(recipe.customWidth, recipe.customHeight), "Custom output must fit within Full HD (1920 × 1080 landscape / 1080 × 1920 portrait)."],
     [
       !(SPEED_STEPS as readonly number[]).includes(recipe.speed),
       "Please select a valid playback speed.",
@@ -307,9 +296,9 @@ function isValidValue(key: keyof EditRecipe, val: any): boolean {
     case "preset":
       return typeof val === "string";
     case "customWidth":
-      return typeof val === "number" && !isNaN(val) && val >= 16 && val <= 7680;
+      return typeof val === "number" && !isNaN(val) && val >= 16 && val <= 1920;
     case "customHeight":
-      return typeof val === "number" && !isNaN(val) && val >= 16 && val <= 7680;
+      return typeof val === "number" && !isNaN(val) && val >= 16 && val <= 1920;
     case "framing":
       return val === "fit" || val === "fill";
     case "trimStart":

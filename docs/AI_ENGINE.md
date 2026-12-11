@@ -19,7 +19,9 @@ const enhancedFrame = await enhanceImageData(imageData, { scale: 1 });
 await disposeRealEsrgan();
 ```
 
-`imageData` berupa `ImageData` RGBA dari browser. Hasil default memakai ukuran asli supaya frame video tidak otomatis membesar 4×. `scale: 2` atau `scale: 4` dapat dipakai untuk output lebih besar, terutama pada frame kecil. Perhitungan dilakukan per tile 128 piksel dengan konteks 16 piksel untuk membatasi memori. `src/lib/ai/videoClarity.ts` memindai frame hasil render pada 30 fps secara serial, mengirim tiap frame ke helper tersebut, dan melaporkan progres. Perekaman sementara hanya menyimpan video; finalisasi FFmpeg mempertahankan audio dari hasil render dasar dan memberi ulang timestamp CFR.
+`imageData` berupa `ImageData` RGBA dari browser. Helper frame menerima `scale: 1`, `2`, atau `4`; skala 2×/4× tersedia pada API helper tetapi **belum digunakan oleh pipeline ekspor video**. `src/lib/ai/videoClarity.ts` saat ini selalu memanggil helper dengan `scale: 1`, jadi ukuran video ekspor tetap sama seperti render dasar, bukan upscale AI. Perhitungan dilakukan per tile 128 piksel dengan konteks 16 piksel untuk membatasi memori. Pipeline memindai frame pada 30 fps secara serial dan melaporkan progres; finalisasi FFmpeg mempertahankan audio render dasar dan memberi ulang timestamp CFR.
+
+Model dapat merekonstruksi detail dan mungkin mengurangi sebagian artefak, tetapi belum ada uji visual A/B yang membuktikan peningkatan untuk berbagai sumber video. Adapter ONNX tidak mengekspos slider denoise terpisah; kualitas pengurangan noise tidak dijamin dan perlu diuji sebelum disebut sebagai fitur pemulihan noise yang andal.
 
 Opsi AI tersedia untuk MP4, WebM, dan MKV. GIF dan ekspor audio-only tidak memakai model. Perenderan berlangsung di browser/perangkat Android; jangan tutup aplikasi selama proses. Inferensi CPU per frame dapat berlangsung lama pada ponsel. Browser memerlukan `MediaRecorder` serta `CanvasCaptureMediaStreamTrack.requestFrame()`.
 

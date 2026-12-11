@@ -1,4 +1,5 @@
 import { isValidCrop, type CropRect } from "./crop";
+import { isWithin1080p } from "./presets";
 
 export const RECIPE_VERSION = 1;
 
@@ -161,6 +162,7 @@ export function isValidRecipe(value: unknown): value is EditRecipe {
   if (typeof v.preset !== "string") return false;
   if (typeof v.customWidth !== "number" || !isFinite(v.customWidth)) return false;
   if (typeof v.customHeight !== "number" || !isFinite(v.customHeight)) return false;
+  if (v.preset === "custom" && !isWithin1080p(v.customWidth, v.customHeight)) return false;
   if (v.framing !== "fit" && v.framing !== "fill") return false;
   if (typeof v.trimStart !== "number" || !isFinite(v.trimStart)) return false;
   if (!(v.trimEnd === null || (typeof v.trimEnd === "number" && isFinite(v.trimEnd)))) return false;

@@ -100,8 +100,8 @@ describe("named resolution presets drive the selected export size", () => {
     ["sd-480p", 854, 480],
     ["hd-720p", 1280, 720],
     ["fullhd-1080p", 1920, 1080],
-    ["qhd-2k", 2560, 1440],
-    ["uhd-4k", 3840, 2160],
+    ["vertical-9-16", 1080, 1920],
+    ["ultrawide-21-9", 1920, 824],
   ] as const)("%s uses %i × %i in the FFmpeg filter", (preset, width, height) => {
     const recipe = { ...DEFAULT_RECIPE, preset };
     expect(resolveOutputSize(recipe)).toEqual({ width, height });
@@ -180,6 +180,11 @@ describe("validation and storage format", () => {
     expect(parseSettings({ ...settings(), ...over })).toBeNull();
   });
 
+  it("rejects custom profiles whose dimensions exceed the 1080p envelope", () => {
+    expect(parseSettings({ ...settings(), preset: "custom", customWidth: 2560, customHeight: 1440 })).toBeNull();
+    expect(parseSettings({ ...settings(), preset: "custom", customWidth: 1440, customHeight: 1440 })).toBeNull();
+  });
+
   it("drops unknown keys", () => {
     expect(parseSettings({ ...settings(), trimStart: 5, __proto__x: 1 })).toEqual(settings());
   });
@@ -256,7 +261,7 @@ describe("output frame in the preview", () => {
   it("fit shows the output's own shape", () => {
     expect(outputFrame(recipe("vertical-9-16", "fit"))).toMatchObject({ top: "0%", left: "34.18%", right: "34.18%" });
     expect(outputFrame(recipe("landscape-16-9", "fit"))).toMatchObject({ top: "0%", left: "0%" });
-    expect(outputFrame(recipe("ultrawide-21-9", "fit"))).toMatchObject({ left: "0%", top: "12.5%", bottom: "12.5%" });
+    expect(outputFrame(recipe("ultrawide-21-9", "fit"))).toMatchObject({ left: "0%", top: "11.852%", bottom: "11.852%" });
   });
 
   it("fill of a portrait output from a 16:9 clip keeps a vertical strip (crops left/right)", () => {

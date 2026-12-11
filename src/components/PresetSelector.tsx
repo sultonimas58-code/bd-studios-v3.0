@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 
 import { Search, Settings2 } from "lucide-react";
 
-import { PRESETS } from "@/lib/presets";
+import { capTo1080p, isWithin1080p, PRESETS } from "@/lib/presets";
 import { EditRecipe } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -63,28 +63,33 @@ export default function PresetSelector({ recipe, onChange }: Props) {
 
   const handlePresetSelect = useCallback(
     (presetId: string) => {
-      onChange({ preset: presetId });
+      if (presetId === "custom") {
+        const size = capTo1080p(recipe.customWidth, recipe.customHeight);
+        onChange({ preset: presetId, customWidth: size.width, customHeight: size.height });
+      } else {
+        onChange({ preset: presetId });
+      }
       setSearch("");
     },
-    [onChange],
+    [onChange, recipe.customHeight, recipe.customWidth],
   );
 
   const handleWidthChange = useCallback(
     (width: number) => {
-      if (!isNaN(width) && width >= 16 && width <= 7680) {
+      if (isWithin1080p(width, recipe.customHeight)) {
         onChange({ customWidth: width });
       }
     },
-    [onChange],
+    [onChange, recipe.customHeight],
   );
 
   const handleHeightChange = useCallback(
     (height: number) => {
-      if (!isNaN(height) && height >= 16 && height <= 7680) {
+      if (isWithin1080p(recipe.customWidth, height)) {
         onChange({ customHeight: height });
       }
     },
-    [onChange],
+    [onChange, recipe.customWidth],
   );
 
   return (
@@ -173,7 +178,8 @@ export default function PresetSelector({ recipe, onChange }: Props) {
       </div>
 
       {recipe.preset === "custom" && (
-        <div className="mt-2 flex items-end gap-3 rounded-control bg-[var(--surface-2)] p-3">
+        <div className="mt-2 space-y-2 rounded-control bg-[var(--surface-2)] p-3">
+          <div className="flex items-end gap-3">
           <div className="flex-1">
             <label
               htmlFor="custom-width"
@@ -187,7 +193,7 @@ export default function PresetSelector({ recipe, onChange }: Props) {
               inputMode="numeric"
               autoComplete="off"
               min={16}
-              max={7680}
+              max={1920}
               step={2}
               value={recipe.customWidth}
               onChange={(e) => handleWidthChange(Number(e.target.value))}
@@ -214,7 +220,7 @@ export default function PresetSelector({ recipe, onChange }: Props) {
               inputMode="numeric"
               autoComplete="off"
               min={16}
-              max={7680}
+              max={1920}
               step={2}
               value={recipe.customHeight}
               onChange={(e) => handleHeightChange(Number(e.target.value))}
@@ -233,6 +239,8 @@ export default function PresetSelector({ recipe, onChange }: Props) {
               )}
             </div>
           </div>
+          </div>
+          <p className="text-xs text-[var(--muted)]">Maximum Full HD: 1920 × 1080 landscape / 1080 × 1920 portrait.</p>
         </div>
       )}
     </div>

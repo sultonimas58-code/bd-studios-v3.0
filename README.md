@@ -3,6 +3,7 @@
 BD Cut 3 adalah editor video berbasis browser dari **BD Studios Blitar**. Proyek ini mengadaptasi fondasi editor BD Cut 2 dengan antarmuka BD Cut 3. Media diproses pada perangkat pengguna; web tidak memerlukan akun dan tidak mengunggah atau menyimpan media maupun histori editing di server.
 
 > **Status:** versi pengembangan. Sebagian alat BD Cut 3 masih dikerjakan; lihat `TODO.md`. Build statis yang berhasil berarti situs dapat dibangun, bukan berarti seluruh fitur editor sudah lengkap.
+> **Batas output:** maksimum Full HD 1080p (1920 × 1080 landscape atau 1080 × 1920 portrait); preset 2K/4K tidak disediakan.
 
 ## Pemilik dan kontak
 
@@ -44,6 +45,7 @@ Skrip build juga menyalin asset ONNX Runtime Web yang dipin ke `public/` dan men
 ## Fitur fondasi BD Cut 2
 
 Editor mencakup pemrosesan FFmpeg.wasm lokal, trim, gabung klip, crop/framing, ukuran dan format output, rotasi, penyesuaian gambar, teks dan overlay, musik/audio, kecepatan, preset ekspor, batch export, undo/redo, serta jalur Real-ESRGAN ONNX yang dipilih saat ekspor. Ketersediaan format dan performa bergantung pada dukungan codec, memori, dan kemampuan perangkat.
+Jalur ekspor AI saat ini masih eksperimental dan belum mempunyai kontrol denoise tersendiri atau validasi kualitas visual A/B; detailnya ada di `docs/AI_ENGINE.md`.
 
 Hasil render disediakan untuk diunduh langsung. Media dan project tidak disimpan oleh server; histori editing web hanya berlaku selama sesi aktif. Ekspor/import file project merupakan tindakan manual pengguna.
 

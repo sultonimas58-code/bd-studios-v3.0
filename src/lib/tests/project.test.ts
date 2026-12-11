@@ -104,6 +104,7 @@ describe("project documents", () => {
     ["a fractional version", sampleJson((d) => (d.schemaVersion = 1.5)), "no valid schema version"],
     ["no edit settings", sampleJson((d) => delete d.edit), "no edit settings"],
     ["an unknown preset", sampleJson((d) => (d.edit.recipe.preset = "x")), "preset"],
+    ["custom output above 1080p", sampleJson((d) => Object.assign(d.edit.recipe, { preset: "custom", customWidth: 2560, customHeight: 1440 })), "1080p"],
     ["brightness out of range", sampleJson((d) => (d.edit.recipe.brightness = 7)), "brightness"],
     ["a string number", sampleJson((d) => (d.edit.recipe.quality = "23")), "quality"],
     ["a null number", sampleJson((d) => (d.edit.recipe.contrast = null)), "contrast"],

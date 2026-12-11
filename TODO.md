@@ -36,4 +36,4 @@
 - [ ] Setelah render hanya ada hasil lokal yang dapat diunduh; pesan harus persis: **“Segera DOWNLOAD hasil video karena tidak tersimpan di SERVER, pastikan layar tetap menyala selama proses rendering berlangsung”**.
 - [ ] Contact/footer menampilkan Instagram **@bangdjack.real** dengan URL `https://www.instagram.com/bangdjack.real/` dan teks **“© 2026 BD Studios Blitar. All rights reserved.”**; tidak ada link GitHub pada UI.
 - [ ] README mencantumkan BD Studios Blitar/sabdi langit sebagai pemilik produk dan kontak sambil mempertahankan seluruh lisensi serta atribusi upstream.
-- [ ] Source menggunakan Next.js versi terbaru yang diverifikasi (16.5.1), static export Vercel dan lockfile npm yang dipin/deterministik. APK tidak diubah pada milestone web ini.
+- [ ] Source menggunakan Next.js versi terbaru yang diverifikasi (16.5.1), static export Vercel dan lockfile npm yang dipin/deterministik; resolusi output maksimum Full HD 1080p (1920 × 1080 landscape / 1080 × 1920 portrait), tanpa preset 2K/4K. APK tidak diubah pada milestone web ini.
