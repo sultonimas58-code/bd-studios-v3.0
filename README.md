@@ -1,0 +1,52 @@
+# BD Cut 3 — Web Video Editor
+
+BD Cut 3 adalah editor video berbasis browser dari **BD Studios Blitar**. Proyek ini mengadaptasi fondasi editor BD Cut 2 dengan antarmuka BD Cut 3. Media diproses pada perangkat pengguna; web tidak memerlukan akun dan tidak mengunggah atau menyimpan media maupun histori editing di server.
+
+> **Status:** versi pengembangan. Sebagian alat BD Cut 3 masih dikerjakan; lihat `TODO.md`. Build statis yang berhasil berarti situs dapat dibangun, bukan berarti seluruh fitur editor sudah lengkap.
+
+## Pemilik dan kontak
+
+Karya: **Sabdi Langit / BD Studios Blitar**  
+Instagram: [@bangdjack.real](https://www.instagram.com/bangdjack.real/)
+
+© 2026 BD Studios Blitar. All rights reserved.
+
+## Menjalankan aplikasi web
+
+Prasyarat: Node.js 20.9 atau lebih baru dan npm 10.9.9.
+
+```bash
+npm ci
+npm run dev
+```
+
+Jalankan seluruh test sekali (cocok untuk CI):
+
+```bash
+npm test
+```
+
+Mode watch untuk pengembangan lokal:
+
+```bash
+npm run test:watch
+```
+
+Build static untuk Vercel:
+
+```bash
+npm run build
+```
+
+`vercel.json` menetapkan perintah install `npm ci`, build `npm run build`, dan output `out/`. `next.config.ts` memakai Next.js static export; pemrosesan media lokal tidak memerlukan server, database, login, atau secret environment variable.
+Skrip build juga menyalin asset ONNX Runtime Web yang dipin ke `public/` dan menyiapkan manifest service worker di output statis.
+
+## Fitur fondasi BD Cut 2
+
+Editor mencakup pemrosesan FFmpeg.wasm lokal, trim, gabung klip, crop/framing, ukuran dan format output, rotasi, penyesuaian gambar, teks dan overlay, musik/audio, kecepatan, preset ekspor, batch export, undo/redo, serta jalur Real-ESRGAN ONNX yang dipilih saat ekspor. Ketersediaan format dan performa bergantung pada dukungan codec, memori, dan kemampuan perangkat.
+
+Hasil render disediakan untuk diunduh langsung. Media dan project tidak disimpan oleh server; histori editing web hanya berlaku selama sesi aktif. Ekspor/import file project merupakan tindakan manual pengguna.
+
+## Lisensi dan atribusi
+
+Lisensi proyek dan atribusi dependency/fondasi tercantum pada `LICENSE` dan dokumentasi upstream yang dipertahankan. Model ONNX mempunyai lisensi tersendiri; lihat `docs/AI_ENGINE.md` sebelum mendistribusikan ulang model atau mengubah penggunaan komersialnya.

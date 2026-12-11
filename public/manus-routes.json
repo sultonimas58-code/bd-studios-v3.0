@@ -1,0 +1,7 @@
+{
+  "routes": [
+    { "path": "/", "title": "BD Cut 3" },
+    { "path": "/contact", "title": "Contact Us" },
+    { "path": "/privacy", "title": "Privacy" }
+  ]
+}
