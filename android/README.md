@@ -1,61 +1,45 @@
 # BD Studios Android v3.4
 
-Aplikasi Android native ini berada terpisah dari Next.js di repo yang sama. Build debug menggunakan Android SDK 36 dan JDK 21. Media3 1.11.1 adalah rilis stabil terbaru yang tercatat pada halaman rilis resmi saat implementasi. [1]
+BD Studios adalah aplikasi editor video Android native. Kreator: Bang D’Jack (Muhammad Zakaria Sultoni). Aplikasi tidak mengunggah media ke server.
 
-## Build dan keluaran
+## Build dan artefak
 
-Dari folder ini, jalankan:
+Build debug memakai Android SDK 36 dan JDK 21. Dari folder `android/`:
 
 ```bash
-export ANDROID_HOME="$HOME/Android/Sdk"
-export ANDROID_SDK_ROOT="$ANDROID_HOME"
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-APK yang dipasang untuk pemeriksaan build berada di `app/build/outputs/apk/debug/app-debug.apk`. APK yang disertakan di repo berada di `../release-apk/BD-Studios-v3.4-debug.apk`. Ini APK debug bertanda tangan kunci debug Gradle, bukan APK distribusi Play Store.
+APK hasil build berada di `app/build/outputs/apk/debug/app-debug.apk`; salinan proyek ada di `../release-apk/BD-Studios-v3.4-debug.apk`. APK merupakan build debug Gradle, bukan paket distribusi Play Store. ABI yang dikemas adalah `arm64-v8a` dan `armeabi-v7a` agar satu APK tidak melewati batas unggah berkas GitHub 100 MB.
 
-Artefak debug yang diperiksa pada build ini berukuran sekitar 17 MiB; SHA-256: `4e0655186eb1e1ad413ec5dbe0290566ea2e9507c076243e16332d18ba358bb8`.
+Versi yang tercatat pada pembaruan ini: Android minSdk 26, compileSdk/targetSdk 36, Gradle 9.8.0, Android Gradle Plugin 9.4.1, Kotlin 2.4.10, Media3 1.11.1 dan ONNX Runtime Android 1.32.0. APK yang dibangun dan disalin pada pembaruan ini berukuran 84.560.566 byte (sekitar 80,6 MiB); SHA-256: `e05d1a66f9c2e5587614992e5876e39176bf0cb01bc089f8a0197775d19dec58`. Metadata APK diperiksa dengan Android `aapt`: package `com.bdstudios.editor`, versionCode 34, versionName 3.4, minSdk 26, targetSdk 36. Build tidak memasang APK pada perangkat.
 
-Konfigurasi saat ini memakai minSdk 26, compileSdk 36, targetSdk 36, Compose BOM 2026.06.01, Media3 1.11.1, Gradle wrapper 9.8.0, Android Gradle Plugin 9.4.1, dan Kotlin 2.4.10. Compose BOM dibatasi ke rilis yang metadata Android-nya cocok dengan SDK 36 yang tersedia di lingkungan build.
+## Fitur editor yang memiliki jalur implementasi
 
-## Implementasi yang disertakan
+- Impor banyak gambar dan video, penyisipan setelah klip terpilih, penggantian, penghapusan dan pengosongan timeline.
+- Trim awal/akhir, playback dan pause melalui kontrol player, serta kecepatan klip 0,25×–4×.
+- Musik latar, pengaturan gain klip dan musik, filter normal/hitam-putih/negatif, dan mirror horizontal.
+- Rasio output dan crop zoom/posisi. Pilihan rasio berukuran tetap diterapkan menggunakan efek Media3; `Bebas` tidak memaksa rasio keluaran.
+- Efek per klip berupa fade-in/fade-out, zoom-in/zoom-out, swirl dan slide kiri/kanan. Teks dan subtitle yang diketik merupakan overlay statis; overlay gambar statis juga tersedia.
+- Panel latar menawarkan warna solid dan gambar lokal. Efek pengisi area letterbox menggunakan dimensi sumber media saat ekspor. Pemrosesan piksel latar dijalankan hanya di jalur ekspor agar preview tidak melakukan operasi CPU tersebut.
+- Ekspor MP4 H.264/AAC dengan preset tinggi 720p atau 1080p. Ekspor lokal mencoba menyimpan ke `Movies/BD Studios` dan menjaga layar menyala selama render.
+- Draft terakhir, setelan, media/URI, dimensi media, trim, speed dan preset animasi disimpan lokal di preferensi aplikasi. Ini cache proyek terakhir, bukan sistem undo/redo atau riwayat langkah.
 
-Beranda menampilkan logo/nama aplikasi, versi, tombol Settings, dan satu tombol MULAI. Settings menyediakan pilihan Indonesia/English dan tema gelap/terang, ringkasan sistem, keterangan status AI, kredit Bang D’Jack (Muhammad Zakaria Sultoni), serta tautan Instagram `@bangdjack.real`.
+## ONNX Real-ESRGAN
 
-Editor menerima banyak gambar/video melalui Android Photo Picker. Timeline menampilkan klip berurutan dan mendukung pemilihan, penggantian, penghapusan, pengosongan, trim dasar, musik latar, pilihan rasio output, filter abu-abu/negatif, mirror, dan ekspor MP4 H.264/AAC pada preset 720p atau 1080p. Draft terakhir, trim, musik, rasio, filter, dan mirror disimpan lokal melalui cache preferensi aplikasi. Jalur ekspor menulis video ke penyimpanan perangkat dan berusaha menahan layar tetap menyala selama render.
+Aset `app/src/main/assets/models/realesr-general-x4v3.onnx` (4.866.417 byte) dimuat secara lokal dan checksum SHA-256-nya diperiksa sebelum digunakan. Metadata model menyebut input RGB NCHW float32 rentang [0,1], output skala 4× dan opset 17. Lisensi Real-ESRGAN BSD 3-Clause disertakan sebagai `app/src/main/assets/models/REAL-ESRGAN-LICENSE.txt`. Runtime ONNX Android menggunakan ONNX Runtime Android 1.32.0 (MIT). BasicSR hanya digunakan sebagai referensi algoritma; tidak ada model BasicSR yang dipanggil langsung aplikasi.
 
-Preview dan ekspor memakai satu `Composition` Media3 agar konfigurasi dasar yang sama dapat dilihat sebelum ekspor. Media3 mendukung urutan klip gambar/video serta urutan audio latar; ekspor dapat mengode ulang atau menyalin stream yang sesuai dengan setelan output. [2] [3] [4]
+Peningkat HD adalah opt-in pada dialog ekspor dan tidak dipakai pada preview. Implementasi menjalankan inferensi CPU bertile, memverifikasi bentuk output, kemudian mereduksi keluaran x4 ke ukuran frame asal untuk menghindari pembesaran ukuran output. Artinya, opsi ini bukan ekspor video dengan resolusi 4×. Proses dapat sangat lambat, panas, boros memori dan baterai. Jalur ini memakai buffer RGBA 8-bit; HDR tidak didukung oleh implementasi saat ini.
 
-Keberhasilan build dan tes unit rasio tidak menguji playback, akses semua format input, audio, hasil visual filter/mirror/crop, atau ekspor pada perangkat. Emulator Android tidak dijalankan karena lingkungan build ini tidak menyediakan KVM. Uji kamera/perangkat nyata dan ekspor file hasil masih diperlukan sebelum fitur tersebut disebut terverifikasi.
+Pemeriksaan model di host memakai ONNX Runtime 1.23.2, input acak `[1,3,32,48]`, dan menghasilkan tensor finite `[1,3,128,192]`. Pemeriksaan itu hanya memvalidasi graph/model di host, bukan Android, bukan koneksi GL Media3, dan bukan kualitas visual. ONNX Runtime Android telah menjadi dependency build; inferensi end-to-end melalui Media3 di perangkat belum pernah diuji.
 
-## Batas fitur yang terlihat di editor
+## Fitur yang belum tersedia atau belum terverifikasi
 
-Menu Animasi, Teks, Overlay, Kecepatan, Subtitle, Volume, Playback/reverse, dan Peningkat HD tersedia sebagai panel informasi, tetapi belum menjalankan pemrosesan itu. Preview mendukung kontrol play/pause Media3; reverse belum ada. Background berwarna atau memakai gambar, penggeseran/zoom langsung dengan sentuhan, undo/redo, dan histori langkah editing juga belum tersedia. Cache menyimpan proyek terakhir, bukan urutan undo/redo.
+- Playback reverse belum diimplementasikan, walau state internal lama masih memiliki field `reverse`.
+- Geser/zoom media atau overlay langsung dengan sentuhan pada preview, penempatan overlay interaktif, dan keyframe belum tersedia.
+- Impor subtitle bertimestamp SRT/VTT belum tersedia; subtitle saat ini satu teks statis.
+- Latar warna/gambar dikirim ke ekspor untuk area letterbox yang terdeteksi; preview belum merender latar khusus tersebut. Media yang metadata dimensinya tidak terbaca dapat tidak memperoleh fill khusus.
+- Tidak ada undo/redo, keyframe, atau transisi antar-klip. Histori lokal hanya menyimpan draft terakhir.
+- Perilaku setiap format input, sinkronisasi audio, komposisi multi-klip, kontrol izin URI, ketepatan warna GL/sRGB, hasil ekspor, pemakaian memori, performa AI, suhu, baterai serta hasil visual belum diuji pada ponsel Android.
 
-CompositionPlayer masih berstatus early preview/eksperimental. Dokumentasi Media3 mendukung preview satu urutan gambar/video dengan satu urutan audio, tetapi use case beberapa track visual berlapis masih dalam pengembangan. Composition belum mendukung crossfade video atau audio. [2] [3]
-
-## Audit ClearCut dan lisensi
-
-ClearCut diperiksa pada commit `b9e6430daba1fb781dc7bb9a1c532a78b63228dd`. Repo itu berlisensi MIT dan memuat timeline Compose, playback CompositionPlayer, pipeline ekspor Transformer, serta engine keyframe. [10] [11] Implementasi `UpscaleEngine` yang diperiksa menandai dirinya sebagai stub: pemeriksaan kesiapan model selalu `false`, unduhan mengembalikan `false`, sedangkan upscale frame dan video mengembalikan `null`. [12] Kode ClearCut tidak disalin ke BD Studios; proyek ini menggunakan API publik Media3.
-
-Real-ESRGAN menerbitkan kode di bawah BSD 3-Clause, sedangkan BasicSR menyatakan proyek utamanya memakai Apache 2.0 dan mencatat lisensi berbeda untuk beberapa komponen pihak ketiga. [8] [9] ONNX Runtime Android 1.32.0 tersedia di Maven Central dengan lisensi MIT; panduan Android menjelaskan paket AAR dan opsi provider seperti NNAPI/QNN. [6] [7]
-
-Model web `public/models/realesr-general-x4v3.onnx` berukuran 4.866.417 byte dan mempunyai SHA-256 `1940a93ee08283a0a7286183186357b1688fe9fa8ede74604b424586aaddf112`. Catatan model menyebut ekspor ONNX opset 17 dengan input RGB NCHW float32 dan output 4×. Model itu tidak disalin atau dipanggil oleh APK. Inferensi frame video, pemakaian memori, ukuran native runtime, latensi, panas/daya, dan mutu A/B pada perangkat Android belum diuji. Karena itu Peningkat HD dinonaktifkan pada build ini. [14]
-
-## Referensi
-
-[1]: https://developer.android.com/jetpack/androidx/releases/media3 "Rilis AndroidX Media3"
-[2]: https://developer.android.com/media/media3/transformer/compositionplayer "CompositionPlayer untuk pratinjau"
-[3]: https://developer.android.com/media/media3/transformer/composition "Composition media dan batasannya"
-[4]: https://developer.android.com/media/media3/transformer/transformations "Transformer dan efek media"
-[5]: https://developer.android.com/training/data-storage/shared/photopicker "Android Photo Picker"
-[6]: https://onnxruntime.ai/docs/build/android.html "Panduan build ONNX Runtime Android"
-[7]: https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.32.0/onnxruntime-android-1.32.0.pom "Artefak ONNX Runtime Android 1.32.0"
-[8]: https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE "Lisensi Real-ESRGAN"
-[9]: https://github.com/XPixelGroup/BasicSR/blob/master/LICENSE/README.md "Lisensi dan atribusi BasicSR"
-[10]: https://github.com/SysAdminDoc/ClearCut/tree/b9e6430daba1fb781dc7bb9a1c532a78b63228dd "Source ClearCut pada commit yang diaudit"
-[11]: https://github.com/SysAdminDoc/ClearCut/blob/b9e6430daba1fb781dc7bb9a1c532a78b63228dd/LICENSE "Lisensi ClearCut"
-[12]: https://github.com/SysAdminDoc/ClearCut/blob/b9e6430daba1fb781dc7bb9a1c532a78b63228dd/app/src/main/java/com/novacut/editor/engine/UpscaleEngine.kt "UpscaleEngine ClearCut yang diaudit"
-[13]: https://github.com/SysAdminDoc/ClearCut/blob/b9e6430daba1fb781dc7bb9a1c532a78b63228dd/app/src/main/java/com/novacut/editor/engine/VideoEngine.kt "VideoEngine ClearCut yang diaudit"
-[14]: https://huggingface.co/CoderViking/realesr-general-x4v3-onnx/tree/c6a971706797c7502945a2b4c4274fce4900d4ab "Model card ekspor ONNX Real-ESRGAN"
+Build APK dan unit test JVM tidak membuktikan semua fitur berfungsi di perangkat. Tidak tersedia emulator/perangkat Android atau KVM dalam lingkungan build ini. Jangan menganggap opsi ONNX atau mutu hasil video telah tervalidasi sampai uji ekspor aktual di perangkat dilakukan.

@@ -39,7 +39,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -81,6 +83,7 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import com.bdstudios.editor.media.AnimationPreset
 import com.bdstudios.editor.media.ClipAsset
 import com.bdstudios.editor.media.EditSettings
 import com.bdstudios.editor.media.ImportedAudio
@@ -143,6 +146,7 @@ fun EditorScreen(
     var exportedUri by remember { mutableStateOf<Uri?>(null) }
     var isFullscreen by remember { mutableStateOf(false) }
     var activeTransformer by remember { mutableStateOf<Transformer?>(null) }
+    var exportEnhance by remember { mutableStateOf(false) }
     val selectedIndex = clips.indexOfFirst { it.id == selectedId }
     val selectedClip = clips.getOrNull(selectedIndex)
 
@@ -170,8 +174,9 @@ fun EditorScreen(
                     runCatching { readClipAsset(context, uri) }.getOrNull()
                 }
                 if (imported.isNotEmpty()) {
-                    clips.addAll(imported)
-                    if (selectedId == null) selectedId = imported.first().id
+                    val insertionIndex = if (selectedIndex >= 0) selectedIndex + 1 else clips.size
+                    clips.addAll(insertionIndex.coerceIn(0, clips.size), imported)
+                    selectedId = imported.first().id
                     exportError = null
                 }
             }
@@ -192,7 +197,9 @@ fun EditorScreen(
                         isImage = replacement.isImage,
                         durationMs = replacement.durationMs,
                         trimStartMs = 0L,
-                        trimEndMs = replacement.durationMs
+                        trimEndMs = replacement.durationMs,
+                        sourceWidth = replacement.sourceWidth,
+                        sourceHeight = replacement.sourceHeight
                     ) else {
                         clips.add(replacement)
                         selectedId = replacement.id
@@ -210,10 +217,17 @@ fun EditorScreen(
             }
         }
     }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            keepUriPermission(context, uri)
+            settings = if (activeTool == "Overlay") settings.copy(overlayImage = uri)
+            else settings.copy(backgroundImage = uri)
+        }
+    }
 
     val composition = remember(clips.toList(), music, settings) {
         if (clips.isEmpty()) null else runCatching {
-            buildProjectComposition(clips.toList(), music, settings)
+            buildProjectComposition(clips.toList(), music, settings, context = context, includeBackground = false)
         }.getOrNull()
     }
 
@@ -331,6 +345,11 @@ fun EditorScreen(
                     muted = muted,
                     isDark = isDark,
                     isEnglish = isEnglish,
+                    onClip = { updated ->
+                        val index = clips.indexOfFirst { it.id == updated.id }
+                        if (index >= 0) clips[index] = updated
+                    },
+                    onPickImage = { imagePicker.launch("image/*") },
                     onSettings = { settings = it },
                     onMusic = { audioPicker.launch("audio/*") },
                     onRemoveMusic = { music = null },
@@ -348,9 +367,11 @@ fun EditorScreen(
     if (exportDialog) {
         ExportDialog(
             outputHeight = exportHeight,
+            enhanceOnExport = exportEnhance,
             isExporting = isExporting,
             foreground = foreground,
             onHeight = { exportHeight = it },
+            onEnhanceOnExport = { exportEnhance = it },
             onDismiss = { if (!isExporting) exportDialog = false },
             onStart = {
                 val currentComposition = composition
@@ -359,7 +380,12 @@ fun EditorScreen(
                 } else {
                     settings = settings.copy(outputHeight = exportHeight)
                     val exportComposition = runCatching {
-                        buildProjectComposition(clips.toList(), music, settings.copy(outputHeight = exportHeight))
+                        buildProjectComposition(
+                            clips.toList(), music,
+                            settings.copy(outputHeight = exportHeight, enhanceOnExport = exportEnhance),
+                            context = context,
+                            includeEnhancement = exportEnhance
+                        )
                     }.getOrElse {
                         exportError = it.message ?: "Komposisi tidak dapat disiapkan."
                         null
@@ -681,6 +707,8 @@ private fun ToolPanel(
     muted: Color,
     isDark: Boolean,
     isEnglish: Boolean,
+    onClip: (ClipAsset) -> Unit,
+    onPickImage: () -> Unit,
     onSettings: (EditSettings) -> Unit,
     onMusic: () -> Unit,
     onRemoveMusic: () -> Unit,
@@ -750,28 +778,93 @@ private fun ToolPanel(
                 ChoiceChip(if (settings.mirror) "Mirror aktif" else "Mirror nonaktif", settings.mirror, foreground) {
                     onSettings(settings.copy(mirror = !settings.mirror))
                 }
-                FeatureNote("Pencerminan horizontal disiapkan sebagai efek video saat ekspor.", muted)
+                FeatureNote("Pencerminan horizontal diterapkan saat ekspor.", muted)
             }
             "Latar Belakang", "Potong" -> {
                 Text(if (tool == "Potong") "Rasio crop/framing" else "Rasio output video", color = foreground)
                 Spacer(Modifier.height(7.dp))
                 RatioGrid(settings.ratio, foreground) { ratio -> onSettings(settings.copy(ratio = ratio)) }
+                if (tool == "Potong") {
+                    Text("Zoom crop ${"%.2f".format(settings.cropZoom)}×", color = foreground)
+                    Slider(value = settings.cropZoom, onValueChange = { onSettings(settings.copy(cropZoom = it)) }, valueRange = 1f..3f)
+                    val offsetLimit = 1f - 1f / settings.cropZoom.coerceAtLeast(1f)
+                    Text("Posisi horizontal", color = foreground)
+                    Slider(value = settings.cropOffsetX.coerceIn(-offsetLimit, offsetLimit), onValueChange = { onSettings(settings.copy(cropOffsetX = it)) }, valueRange = -offsetLimit..offsetLimit)
+                    Text("Posisi vertikal", color = foreground)
+                    Slider(value = settings.cropOffsetY.coerceIn(-offsetLimit, offsetLimit), onValueChange = { onSettings(settings.copy(cropOffsetY = it)) }, valueRange = -offsetLimit..offsetLimit)
+                } else {
+                    Text("Warna latar untuk area di luar media", color = foreground)
+                    Spacer(Modifier.height(7.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf(
+                            "Hitam" to 0xff000000.toInt(), "Putih" to 0xffffffff.toInt(),
+                            "Ungu" to 0xff6c35a5.toInt(), "Biru" to 0xff1769aa.toInt(),
+                            "Merah" to 0xffb3261e.toInt()
+                        ).forEach { (name, color) ->
+                            ChoiceChip(name, settings.backgroundColor == color && settings.backgroundImage == null, foreground) {
+                                onSettings(settings.copy(backgroundColor = color, backgroundImage = null))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallAction(if (settings.backgroundImage == null) "Pilih gambar latar" else "Ganti gambar latar", onPickImage)
+                        if (settings.backgroundImage != null) {
+                            SmallAction("Hapus gambar", { onSettings(settings.copy(backgroundImage = null)) })
+                        }
+                    }
+                    FeatureNote("Latar diterapkan saat ekspor hanya pada ruang letterbox untuk media yang dimensinya terbaca. Belum diuji pada perangkat.", muted)
+                }
                 Spacer(Modifier.height(8.dp))
-                FeatureNote(
-                    if (tool == "Potong") "Rasio dipakai untuk framing/crop pada output. Warna latar selain hitam dan gambar latar belum diterapkan." else "Ubah rasio output di sini. Media3 memberi bidang latar hitam; warna khusus dan gambar latar belum diterapkan.",
-                    muted
-                )
+                FeatureNote(if (tool == "Potong") "Rasio dan zoom crop diterapkan pada ekspor." else "Ubah rasio output untuk seluruh komposisi.", muted)
             }
             "Peningkat HD" -> FeatureNote(
-                "AI ONNX belum aktif pada APK ini. Model realesr-general-x4v3.onnx dari versi web belum tervalidasi untuk inferensi frame video Android, jadi peningkatan AI tidak dijalankan.",
-                muted
+                "AI dipilih dari dialog Ekspor. Memakai Real-ESRGAN x4 per tile lalu menurunkan hasil ke ukuran output. Proses CPU bisa sangat lambat/berat; belum diuji di perangkat Android.", muted
             )
-            "Animasi" -> FeatureNote("Preset fade, zoom, swirl, dan slide belum dihubungkan ke jalur ekspor. Composition Media3 belum mendukung crossfade track.", muted)
-            "Teks" -> FeatureNote("Editor teks dan pembakaran teks ke hasil ekspor belum tersedia pada build ini.", muted)
-            "Overlay" -> FeatureNote("Overlay visual bebas belum disiapkan pada timeline editor ini.", muted)
-            "Kecepatan" -> FeatureNote("Perubahan kecepatan klip dan sinkronisasi audio belum diterapkan pada ekspor.", muted)
-            "Subtitle" -> FeatureNote("Impor atau pembuatan subtitle belum tersedia pada build ini.", muted)
-            "Volume" -> FeatureNote("Kontrol gain dan fade audio belum diterapkan pada ekspor.", muted)
+            "Animasi" -> {
+                if (selectedClip == null) FeatureNote("Pilih klip dulu.", muted)
+                else {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AnimationPreset.entries.forEach { preset ->
+                            ChoiceChip(preset.label, selectedClip.animation == preset, foreground) {
+                                onClip(selectedClip.copy(animation = preset))
+                            }
+                        }
+                    }
+                    FeatureNote("Fade, zoom, swirl, dan slide diproses per klip. Keyframe dan transisi antar-klip belum tersedia; cek hasil ekspor di perangkat.", muted)
+                }
+            }
+            "Teks" -> {
+                OutlinedTextField(value = settings.textOverlay, onValueChange = { onSettings(settings.copy(textOverlay = it)) }, label = { Text("Teks overlay") }, modifier = Modifier.fillMaxWidth())
+                FeatureNote("Teks statis dirender di bagian atas saat ekspor; tidak ada drag/zoom langsung di preview.", muted)
+            }
+            "Overlay" -> {
+                Text(if (settings.overlayImage == null) "Pilih gambar overlay" else "Gambar overlay dipilih", color = foreground)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallAction("Pilih gambar", onPickImage)
+                    if (settings.overlayImage != null) SmallAction("Hapus", { onSettings(settings.copy(overlayImage = null)) })
+                }
+                FeatureNote("Overlay gambar statis ditempatkan di area kanan bawah saat ekspor; drag/zoom langsung melalui preview belum tersedia.", muted)
+            }
+            "Kecepatan" -> {
+                if (selectedClip == null) FeatureNote("Pilih klip di timeline.", muted)
+                else {
+                    Text("${"%.2f".format(selectedClip.speed)}×", color = foreground)
+                    Slider(value = selectedClip.speed, onValueChange = { onClip(selectedClip.copy(speed = it)) }, valueRange = 0.25f..4f)
+                    FeatureNote("Kecepatan klip memengaruhi durasi hasil; sinkronisasi audio sumber mengikuti kemampuan Media3.", muted)
+                }
+            }
+            "Subtitle" -> {
+                OutlinedTextField(value = settings.subtitleText, onValueChange = { onSettings(settings.copy(subtitleText = it)) }, label = { Text("Subtitle statis") }, modifier = Modifier.fillMaxWidth())
+                FeatureNote("Subtitle statis ditempatkan di bawah saat ekspor; impor SRT/VTT dan timing per cue belum tersedia.", muted)
+            }
+            "Volume" -> {
+                Text("Volume video ${"%.0f".format(settings.clipVolume * 100)}%", color = foreground)
+                Slider(value = settings.clipVolume, onValueChange = { onSettings(settings.copy(clipVolume = it)) }, valueRange = 0f..2f)
+                Text("Volume musik ${"%.0f".format(settings.musicVolume * 100)}%", color = foreground)
+                Slider(value = settings.musicVolume, onValueChange = { onSettings(settings.copy(musicVolume = it)) }, valueRange = 0f..2f)
+                FeatureNote("Gain audio diterapkan pada jalur ekspor PCM.", muted)
+            }
             "Playback" -> FeatureNote("Playback dan pause dasar tersedia di kontrol preview. Reverse video belum diterapkan.", muted)
             else -> FeatureNote("Fitur ini belum tersedia pada build ini.", muted)
         }
@@ -844,9 +937,11 @@ private fun ExportHint(card: Color, foreground: Color, muted: Color, isEnglish: 
 @Composable
 private fun ExportDialog(
     outputHeight: Int,
+    enhanceOnExport: Boolean,
     isExporting: Boolean,
     foreground: Color,
     onHeight: (Int) -> Unit,
+    onEnhanceOnExport: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onStart: () -> Unit,
     onCancelExport: () -> Unit
@@ -863,7 +958,14 @@ private fun ExportDialog(
                     ChoiceChip("1080p", outputHeight == 1080, foreground) { onHeight(1080) }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Format: MP4 (H.264 + AAC). AI ONNX belum diaktifkan.", color = foreground, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = enhanceOnExport, onCheckedChange = onEnhanceOnExport)
+                    Column {
+                        Text("Peningkat HD · Real-ESRGAN ONNX", color = foreground, fontSize = 13.sp)
+                        Text("Inferensi lokal per frame; hasil tetap di resolusi output. Render bisa sangat lambat. HDR belum didukung dan jalur Android belum diuji di perangkat.", color = foreground, fontSize = 11.sp)
+                    }
+                }
+                Text("Format: MP4 (H.264 + AAC). AI hanya berjalan saat ekspor.", color = foreground, fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
                 Text("Simpan hasil di Movies/BD Studios. Jaga layar tetap menyala saat render.", color = foreground, fontSize = 13.sp)
             }

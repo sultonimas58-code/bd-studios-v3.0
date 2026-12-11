@@ -247,7 +247,7 @@ private fun SettingsScreen(
             Text(if (isEnglish) "The latest project and editing settings are saved in the device's local cache." else "Proyek dan setelan editing terakhir disimpan di cache lokal perangkat.", color = muted, lineHeight = 20.sp)
             Spacer(Modifier.height(10.dp))
             Text(
-                if (isEnglish) "Local AI enhancement is not available in this build. The ONNX model in the web repo has not been validated as an Android video pipeline." else "AI peningkat kualitas lokal: belum tersedia pada build ini. Model ONNX yang ada di repo web belum divalidasi sebagai pipeline video Android.",
+                if (isEnglish) "Experimental export-only Real-ESRGAN ONNX path is included. It runs per frame on CPU and still needs real-device export, quality, memory, and thermal validation." else "Jalur eksperimen Real-ESRGAN ONNX hanya saat ekspor telah disertakan. Inferensi per frame berjalan di CPU dan masih perlu validasi ekspor, mutu, memori, serta suhu pada perangkat nyata.",
                 color = muted,
                 lineHeight = 20.sp
             )
