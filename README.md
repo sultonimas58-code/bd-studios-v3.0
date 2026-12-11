@@ -5,9 +5,12 @@ BD Cut 3 adalah editor video berbasis browser dari **BD Studios Blitar**. Proyek
 > **Status:** versi pengembangan. Sebagian alat BD Cut 3 masih dikerjakan; lihat `TODO.md`. Build statis yang berhasil berarti situs dapat dibangun, bukan berarti seluruh fitur editor sudah lengkap.
 > **Batas output:** maksimum Full HD 1080p (1920 × 1080 landscape atau 1080 × 1920 portrait); preset 2K/4K tidak disediakan.
 
-## Pemilik dan kontak
+## Kreator dan kontak
 
-Karya: **Sabdi Langit / BD Studios Blitar**  
+Kreator: **Bang D'Jack (Muhammad Zakqria Sultoni)**
+
+Studio: **BD Studios Blitar**
+
 Instagram: [@bangdjack.real](https://www.instagram.com/bangdjack.real/)
 
 © 2026 BD Studios Blitar. All rights reserved.

@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   title: "BD Cut 3 — Video Editor",
   description: "Editor video BD Cut 3: susun, edit, jernihkan, dan ekspor media langsung di perangkat.",
   keywords: ["BD Cut 3", "video editor", "editor video lokal", "BD Studios Blitar"],
-  authors: [{ name: "BD Studios Blitar" }],
+  authors: [{ name: "Bang D'Jack (Muhammad Zakqria Sultoni)" }],
   openGraph: {
     title: "BD Cut 3 — Video Editor",
     description: "Editor video lokal BD Studios Blitar. File diproses di perangkat dan tidak disimpan di server.",
