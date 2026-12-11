@@ -291,40 +291,33 @@ fun EditorScreen(
                 card = card,
                 foreground = foreground,
                 muted = muted,
-                onSelect = { selectedId = it }
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                SmallAction("+ Media") {
+                isEnglish = isEnglish,
+                onSelect = { selectedId = it },
+                onAddMedia = {
                     multiMediaPicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                     )
-                }
-                SmallAction("Ganti") {
+                },
+                onReplace = {
                     if (selectedClip != null) {
                         replaceId = selectedClip.id
                         singleMediaPicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                         )
                     }
-                }
-                SmallAction("Hapus") {
+                },
+                onDelete = {
                     if (selectedIndex >= 0) {
                         clips.removeAt(selectedIndex)
                         selectedId = clips.getOrNull((selectedIndex - 1).coerceAtLeast(0))?.id
                     }
-                }
-                SmallAction("Kosongkan") {
+                },
+                onClear = {
                     clips.clear()
                     music = null
                     selectedId = null
                 }
-            }
+            )
             Spacer(Modifier.height(12.dp))
             ToolBar(
                 activeTool = activeTool,
@@ -592,7 +585,12 @@ private fun TimelinePanel(
     card: Color,
     foreground: Color,
     muted: Color,
-    onSelect: (String) -> Unit
+    isEnglish: Boolean,
+    onSelect: (String) -> Unit,
+    onAddMedia: () -> Unit,
+    onReplace: () -> Unit,
+    onDelete: () -> Unit,
+    onClear: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -626,7 +624,7 @@ private fun TimelinePanel(
             }
         }
         if (clips.isEmpty()) {
-            Text("Belum ada media", color = muted, fontSize = 13.sp)
+            Text(if (isEnglish) "No media added" else "Belum ada media", color = muted, fontSize = 13.sp)
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(clips, key = { _, item -> item.id }) { index, item ->
@@ -658,6 +656,18 @@ private fun TimelinePanel(
                     }
                 }
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            SmallAction("+ Media", onAddMedia)
+            SmallAction(if (isEnglish) "Replace" else "Ganti", onReplace)
+            SmallAction(if (isEnglish) "Delete" else "Hapus", onDelete)
+            SmallAction(if (isEnglish) "Clear all" else "Kosongkan", onClear)
         }
     }
 }

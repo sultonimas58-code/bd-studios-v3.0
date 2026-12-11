@@ -11,8 +11,8 @@ android {
         applicationId = "com.bdstudios.editor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 34
-        versionName = "3.4"
+        versionCode = 35
+        versionName = "3.4.1"
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a")
         }

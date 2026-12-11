@@ -165,7 +165,7 @@ private fun HomeScreen(
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text("BD Studios", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("v3.4", color = if (isDark) AccentBlue else Color(0xFF006F91), fontSize = 12.sp)
+                    Text("v3.4.1", color = if (isDark) AccentBlue else Color(0xFF006F91), fontSize = 12.sp)
                 }
             }
             Button(
@@ -236,7 +236,7 @@ private fun SettingsScreen(
         }
         Spacer(Modifier.height(14.dp))
         SettingsSection(title = if (isEnglish) "About the app" else "Tentang aplikasi", card = card, foreground = foreground) {
-            Text("BD Studios v3.4", color = foreground, fontWeight = FontWeight.Bold)
+            Text("BD Studios v3.4.1", color = foreground, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
                 if (isEnglish) "A native Android editor for arranging images and videos, previewing edits, and exporting MP4 on-device. Media3 handles preview and export." else "Editor Android native untuk menyusun gambar dan video, melihat pratinjau, lalu mengekspor MP4 di perangkat. Media3 menangani pratinjau dan jalur ekspor.",

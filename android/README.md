@@ -1,4 +1,4 @@
-# BD Studios Android v3.4
+# BD Studios Android v3.4.1
 
 BD Studios adalah aplikasi editor video Android native. Kreator: Bang D’Jack (Muhammad Zakaria Sultoni). Aplikasi tidak mengunggah media ke server.
 
@@ -10,9 +10,11 @@ Build debug memakai Android SDK 36 dan JDK 21. Dari folder `android/`:
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-APK hasil build berada di `app/build/outputs/apk/debug/app-debug.apk`; salinan proyek ada di `../release-apk/BD-Studios-v3.4-debug.apk`. APK merupakan build debug Gradle, bukan paket distribusi Play Store. ABI yang dikemas adalah `arm64-v8a` dan `armeabi-v7a` agar satu APK tidak melewati batas unggah berkas GitHub 100 MB.
+APK hasil build berada di `app/build/outputs/apk/debug/app-debug.apk`; salinan proyek ada di `../release-apk/BD-Studios-v3.4.1-debug.apk`. APK merupakan build debug Gradle, bukan paket distribusi Play Store. ABI yang dikemas adalah `arm64-v8a` dan `armeabi-v7a` agar satu APK tidak melewati batas unggah berkas GitHub 100 MB.
 
-Versi yang tercatat pada pembaruan ini: Android minSdk 26, compileSdk/targetSdk 36, Gradle 9.8.0, Android Gradle Plugin 9.4.1, Kotlin 2.4.10, Media3 1.11.1 dan ONNX Runtime Android 1.32.0. APK yang dibangun dan disalin pada pembaruan ini berukuran 84.560.566 byte (sekitar 80,6 MiB); SHA-256: `e05d1a66f9c2e5587614992e5876e39176bf0cb01bc089f8a0197775d19dec58`. Metadata APK diperiksa dengan Android `aapt`: package `com.bdstudios.editor`, versionCode 34, versionName 3.4, minSdk 26, targetSdk 36. Build tidak memasang APK pada perangkat.
+Versi yang tercatat pada pembaruan ini: Android minSdk 26, compileSdk/targetSdk 36, Gradle 9.8.0, Android Gradle Plugin 9.4.1, Kotlin 2.4.10, Media3 1.11.1 dan ONNX Runtime Android 1.32.0. APK v3.4.1 dibangun dengan versionCode 35 dan berukuran 84.455.589 byte; SHA-256: `cf9f2cbb642b3344cf815a415793964adf551ffad0802b797ab4350d0bfa9619`. Metadata diperiksa menggunakan `aapt`: package `com.bdstudios.editor`, minSdk 26, targetSdk 36. Build tidak memasang APK pada perangkat.
+
+Alur layar mengikuti susunan semi-Web yang diminta: Beranda, Pengaturan, dan Ruang Editor. Ruang Editor menempatkan tombol Kembali/Ekspor di header, lalu preview, timeline (termasuk tambah/ganti/hapus media), dan menu editing horizontal. Tampilan dibuat dengan Jetpack Compose native; preview, penyimpanan, dan ekspor media tetap berlangsung lokal menggunakan Media3, bukan mengunggah media ke server.
 
 ## Fitur editor yang memiliki jalur implementasi
 
