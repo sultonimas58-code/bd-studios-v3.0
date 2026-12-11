@@ -13,7 +13,7 @@
 import { DEFAULT_RECIPE, SPEED_STEPS } from "./constants";
 import { isWithin1080p, PRESETS } from "./presets";
 import { clampCrop, isValidCrop } from "./crop";
-import { OUTPUT_FORMATS, RECIPE_VERSION, type OverlayPosition, type TextOverlay } from "./types";
+import { normalizeBackgroundColor, OUTPUT_FORMATS, RECIPE_VERSION, type OverlayPosition, type TextOverlay } from "./types";
 import type { EditState, ImageOverlaySettings } from "./editHistory";
 
 export const PROJECT_FORMAT = "reframe-project";
@@ -174,6 +174,16 @@ function parseRecipe(raw: unknown): EditState["recipe"] {
     trimStart,
     trimEnd,
     rotate: oneOf(raw, "rotate", [0, 90, 180, 270] as const),
+    reverse: raw.reverse === undefined ? DEFAULT_RECIPE.reverse : bool(raw, "reverse"),
+    mirror: raw.mirror === undefined ? DEFAULT_RECIPE.mirror : bool(raw, "mirror"),
+    animation: raw.animation === undefined || !["none", "fade-in", "fade-out"].includes(raw.animation as string)
+      ? DEFAULT_RECIPE.animation
+      : oneOf(raw, "animation", ["none", "fade-in", "fade-out"] as const),
+    backgroundColor: raw.backgroundColor === undefined
+      ? DEFAULT_RECIPE.backgroundColor
+      : typeof raw.backgroundColor === "string"
+        ? normalizeBackgroundColor(raw.backgroundColor)
+        : fail("“backgroundColor” must be text."),
     keepAudio: bool(raw, "keepAudio"),
     normalizeAudio: bool(raw, "normalizeAudio"),
     speed: oneOf(raw, "speed", SPEED_STEPS),

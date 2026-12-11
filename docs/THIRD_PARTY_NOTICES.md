@@ -13,3 +13,7 @@ The repository keeps both single-threaded and multi-threaded core files, includi
 The application also uses these packages through the npm lockfile: `@ffmpeg/ffmpeg` 0.12.15 (MIT), `@ffmpeg/util` 0.12.2 (MIT), and `onnxruntime-web` 1.31.1 (MIT). Their package license and version metadata are recorded in `package-lock.json`.
 
 ONNX model files are separate assets with their own source and license terms. Review `docs/AI_ENGINE.md` and each model's included metadata before redistributing model files.
+
+## Technical reference
+
+Braincut by Braian PLAKU ([source repository](https://github.com/swimmingbrain/braincut), MIT) was reviewed as a technical reference for reverse playback, transforms, animation, and background composition. BD Cut 3 uses its own FFmpeg.wasm export path; no Braincut application, assets, or substantial source code are bundled here.

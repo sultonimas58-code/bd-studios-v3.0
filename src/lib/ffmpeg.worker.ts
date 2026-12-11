@@ -49,6 +49,7 @@ type ExportRequest = {
   musicOptions?: BackgroundMusicOptions;
   overlayFile?: SerializedFile;
   overlayOptions?: ImageOverlayOptions;
+  backgroundImageFile?: SerializedFile;
 };
 
 type LoadRequest = {
@@ -224,6 +225,25 @@ function loadFont(url: string): Promise<Uint8Array> {
 }
 const loadTextFont = () => loadFont(TEXT_FONT_URL);
 
+/** Read the source cadence before compositing a still image behind it. */
+async function probeVideoFrameRate(inputName: string, signal?: AbortSignal): Promise<number> {
+  if (!ffmpeg) return 30;
+  let log = "";
+  const collectLog = ({ message }: { message: string }) => {
+    log += `${message}\n`;
+  };
+  ffmpeg.on("log", collectLog);
+  try {
+    // FFmpeg prints stream metadata before reporting that no output was given.
+    await ffmpeg.exec(["-hide_banner", "-i", inputName], undefined, { signal });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  } finally {
+    ffmpeg.off("log", collectLog);
+  }
+  return frameRateFromLog(log) ?? 30;
+}
+
 /**
  * The extension of a user's file name, reduced to letters and digits, for the
  * neutral names files get in FFmpeg's filesystem: the user's file name
@@ -318,9 +338,20 @@ async function runExport(request: ExportRequest): Promise<ResultPayload> {
     });
   }
 
+  const hasBackground = Boolean(request.backgroundImageFile && recipe.framing === "fit" && !isAudioFormat(recipe.format));
+  const backgroundExt = safeExtension(request.backgroundImageFile?.name ?? "", "png");
+  const backgroundInputName = `background_${sessionId}.${backgroundExt}`;
+  if (hasBackground) {
+    cleanupFiles.add(backgroundInputName);
+    await ffmpeg.writeFile(backgroundInputName, await readFileBytes(request.backgroundImageFile!), {
+      signal: activeExportAbortController?.signal,
+    });
+  }
+
   const videoDuration = request.videoDuration;
   const threads = resolveThreadCount(engineMode, self.navigator?.hardwareConcurrency);
   const signal = activeExportAbortController?.signal;
+  const videoFrameRate = hasBackground ? await probeVideoFrameRate(inputName, signal) : undefined;
 
   // FFmpeg's own `progress` divides by the duration in the file header, which
   // live-recorded files (MediaRecorder) don't have. Prefer encoded time over
@@ -412,7 +443,9 @@ async function runExport(request: ExportRequest): Promise<ResultPayload> {
         targetW,
         targetH,
         videoDuration,
+        videoFrameRate,
         overlay: hasOverlay ? { inputName: overlayInputName, options: request.overlayOptions! } : undefined,
+        background: hasBackground ? { inputName: backgroundInputName } : undefined,
         threads,
       });
       const pass1Code = await ffmpeg.exec(gif.palette, undefined, { signal });
@@ -442,9 +475,11 @@ async function runExport(request: ExportRequest): Promise<ResultPayload> {
         targetW,
         targetH,
         videoDuration,
+        videoFrameRate,
         hasOriginalAudio,
         music: hasMusicTrack ? { inputName: musicInputName, options: request.musicOptions! } : undefined,
         overlay: hasOverlay ? { inputName: overlayInputName, options: request.overlayOptions! } : undefined,
+        background: hasBackground ? { inputName: backgroundInputName } : undefined,
         threads,
       });
 

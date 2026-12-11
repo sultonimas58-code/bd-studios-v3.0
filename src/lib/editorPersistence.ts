@@ -1,5 +1,5 @@
 import { DEFAULT_RECIPE } from "@/lib/constants";
-import { EditRecipe, OverlayPosition, isValidRecipe, TextOverlay } from "@/lib/types";
+import { EditRecipe, normalizeBackgroundColor, OverlayPosition, isValidRecipe, TextOverlay } from "@/lib/types";
 import { generateTextOverlayId } from "@/lib/text-overlay";
 
 export const RECIPE_STORAGE_KEY = "reframe:recipe";
@@ -43,6 +43,12 @@ export function migrateRecipe(recipe: Partial<EditRecipe>): EditRecipe {
   return {
     ...DEFAULT_RECIPE,
     ...recipe,
+    reverse: typeof recipe.reverse === "boolean" ? recipe.reverse : DEFAULT_RECIPE.reverse,
+    mirror: typeof recipe.mirror === "boolean" ? recipe.mirror : DEFAULT_RECIPE.mirror,
+    animation: ["none", "fade-in", "fade-out"].includes(recipe.animation as string)
+      ? recipe.animation!
+      : DEFAULT_RECIPE.animation,
+    backgroundColor: normalizeBackgroundColor(recipe.backgroundColor),
     quality: typeof recipe.quality === "number" ? clamp(recipe.quality, 18, 30) : DEFAULT_RECIPE.quality,
     speed: typeof recipe.speed === "number" ? clamp(recipe.speed, 0.25, 4) : DEFAULT_RECIPE.speed,
     brightness: typeof recipe.brightness === "number" ? clamp(recipe.brightness, -1, 1) : DEFAULT_RECIPE.brightness,
@@ -70,7 +76,7 @@ export function loadPersistedRecipe(
     try {
       const parsed = JSON.parse(raw);
       if (isValidRecipe(parsed)) {
-        return parsed;
+        return migrateRecipe(parsed);
       }
     } catch {
       // fall through to legacy state

@@ -90,6 +90,7 @@ type WorkerExportRequest = {
   musicOptions?: BackgroundMusicOptions;
   overlayFile?: SerializedFile;
   overlayOptions?: ImageOverlayOptions;
+  backgroundImageFile?: SerializedFile;
 };
 
 type WorkerJoinRequest = {
@@ -424,7 +425,8 @@ export async function exportVideo(
   musicOptions?: BackgroundMusicOptions,
   overlayOptions?: ImageOverlayOptions,
   knownDuration?: number,
-  onEngineFallback?: (reason: StallReason) => void
+  onEngineFallback?: (reason: StallReason) => void,
+  backgroundImageFile?: File | null
 ): Promise<ExportResult> {
   const useAIClarity = recipe.upscaleEnhancement;
   if (useAIClarity && (recipe.format === "gif" || recipe.format === "mp3" || recipe.format === "wav")) {
@@ -434,14 +436,14 @@ export async function exportVideo(
   const baseProgress = useAIClarity ? (percent: number) => onProgress(percent * 0.55) : onProgress;
   let rendered: ExportResult;
   try {
-    rendered = await exportOnce(file, recipe, baseProgress, signal, musicOptions, overlayOptions, knownDuration);
+    rendered = await exportOnce(file, recipe, baseProgress, signal, musicOptions, overlayOptions, knownDuration, backgroundImageFile);
   } catch (err) {
     if (!(err instanceof ExportStalledError) || err.mode !== "multi" || signal?.aborted) throw err;
     // The stall set preferSingleThread, so this loads the single-threaded core.
     // The worker reads the File itself, so the retry just sends it again.
     onEngineFallback?.(err.reason);
     onProgress(0);
-    rendered = await exportOnce(file, recipe, baseProgress, signal, musicOptions, overlayOptions, knownDuration);
+    rendered = await exportOnce(file, recipe, baseProgress, signal, musicOptions, overlayOptions, knownDuration, backgroundImageFile);
   }
 
   if (!useAIClarity) return rendered;
@@ -509,7 +511,8 @@ async function exportOnce(
   musicOptions?: BackgroundMusicOptions,
   overlayOptions?: ImageOverlayOptions,
   /** Duration already read by the editor; skips a second metadata load. */
-  knownDuration?: number
+  knownDuration?: number,
+  backgroundImageFile?: File | null
 ): Promise<ExportResult> {
   await loadFFmpeg(signal);
 
@@ -552,6 +555,13 @@ async function exportOnce(
       }
     : undefined;
 
+  if (backgroundImageFile && backgroundImageFile.size > MAX_FILE_SIZE) {
+    throw new Error(`Background image exceeds maximum size of ${MAX_FILE_SIZE / (1024 * 1024 * 1024)}GB`);
+  }
+  const backgroundImagePayload = backgroundImageFile
+    ? { name: backgroundImageFile.name, type: backgroundImageFile.type || "image/png", blob: backgroundImageFile }
+    : undefined;
+
   const sanitizedMusicOptions = musicOptions
     ? { ...musicOptions, file: null }
     : undefined;
@@ -571,6 +581,7 @@ async function exportOnce(
       musicOptions: sanitizedMusicOptions,
       overlayFile: overlayFilePayload,
       overlayOptions: sanitizedOverlayOptions,
+      backgroundImageFile: backgroundImagePayload,
     } satisfies WorkerExportRequest,
     expectedOutputSeconds(recipe, videoDuration),
     onProgress,

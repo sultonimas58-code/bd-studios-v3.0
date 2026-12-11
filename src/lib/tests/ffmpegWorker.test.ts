@@ -390,6 +390,29 @@ describe("ffmpeg.worker", () => {
     expect(seconds.every((s) => s === undefined || (s as number) < 1e6)).toBe(true);
   });
 
+  it("probes and applies the source cadence to a still background input", async () => {
+    await startWorker({ isolated: false });
+    send({ type: "load" });
+    await waitFor("ready");
+    h.FakeFFmpeg.execImpl = async (args) => {
+      const f = ffmpeg();
+      if (args[0] === "-hide_banner") {
+        f.listeners.log.forEach((fn) => fn({ message: "  Stream #0:0: Video: h264, yuv420p, 1280x720, 29.97 fps, 29.97 tbr" }));
+        return 1;
+      }
+      f.files.set(args.at(-1)!, new Uint8Array([1]));
+      return 0;
+    };
+    send({
+      ...exportRequest({ framing: "fit" }),
+      backgroundImageFile: { name: "scene.png", type: "image/png", data: new ArrayBuffer(8) },
+    });
+    await waitFor("result");
+    const calls = ffmpeg().execCalls;
+    expect(calls[0]).toEqual(["-hide_banner", "-i", "input_job1.mp4"]);
+    expect(calls[1]!.slice(2, 8)).toEqual(["-framerate", "29.97", "-loop", "1", "-i", "background_job1.png"]);
+  });
+
   it("joins clips from a read-only mount, giving silence to a clip without sound", async () => {
     await startWorker({ isolated: false });
     send({ type: "load" });

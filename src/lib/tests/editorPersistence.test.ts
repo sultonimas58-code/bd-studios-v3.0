@@ -25,6 +25,32 @@ describe("editorPersistence", () => {
     expect(loadPersistedRecipe(localStorage, DEFAULT_RECIPE)).toEqual(recipe);
   });
 
+  it("fills new transform properties when loading an older canonical recipe", () => {
+    const legacy = { ...DEFAULT_RECIPE } as Partial<EditRecipe>;
+    delete legacy.reverse;
+    delete legacy.mirror;
+    delete legacy.animation;
+    delete legacy.backgroundColor;
+    localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(legacy));
+
+    expect(loadPersistedRecipe(localStorage, DEFAULT_RECIPE)).toMatchObject({
+      reverse: false,
+      mirror: false,
+      animation: "none",
+      backgroundColor: "#000000",
+    });
+  });
+
+  it("resets an animation mode without an export path while preserving the rest of the recipe", () => {
+    localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify({ ...DEFAULT_RECIPE, animation: "swirl", quality: 24 }));
+    expect(loadPersistedRecipe(localStorage, DEFAULT_RECIPE)).toMatchObject({ animation: "none", quality: 24 });
+  });
+
+  it("normalizes unsupported background colors when loading a saved recipe", () => {
+    localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify({ ...DEFAULT_RECIPE, backgroundColor: "rebeccapurple", quality: 24 }));
+    expect(loadPersistedRecipe(localStorage, DEFAULT_RECIPE)).toMatchObject({ backgroundColor: "#000000", quality: 24 });
+  });
+
   it("rejects a persisted custom recipe above the Full HD envelope", () => {
     localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify({ ...DEFAULT_RECIPE, preset: "custom", customWidth: 2560, customHeight: 1440 }));
     expect(loadPersistedRecipe(localStorage, DEFAULT_RECIPE)).toEqual(DEFAULT_RECIPE);

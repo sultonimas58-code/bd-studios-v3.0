@@ -82,6 +82,24 @@ describe("project documents", () => {
     expect(JSON.parse(json)).not.toHaveProperty("edit.recipe.soundOnCompletion");
   });
 
+  it("normalizes an old unsupported animation to none while retaining other edits", () => {
+    const parsed = parseProject(sampleJson((doc) => {
+      doc.edit.recipe.animation = "zoom-in";
+      doc.edit.recipe.brightness = 0.4;
+    }));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.project.edit.recipe).toMatchObject({ animation: "none", brightness: 0.4 });
+  });
+
+  it("normalizes a project background color the FFmpeg export cannot represent", () => {
+    const parsed = parseProject(sampleJson((doc) => {
+      doc.edit.recipe.backgroundColor = "rebeccapurple";
+      doc.edit.recipe.brightness = 0.4;
+    }));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.project.edit.recipe).toMatchObject({ backgroundColor: "#000000", brightness: 0.4 });
+  });
+
   it("never writes or reads a font file path", () => {
     const edit = sampleEdit();
     edit.recipe.textOverlays[0]!.fontPath = "blob:http://localhost/abc";

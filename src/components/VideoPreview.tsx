@@ -6,9 +6,9 @@ import { EditRecipe, TextOverlay, TimelineTrack, MultiTrackEditorState, OverlayP
 import CropOverlay from "./CropOverlay";
 import type { CropRect } from "@/lib/crop";
 import { outputFrame, SAFE_AREAS } from "@/lib/framing";
-import { cn } from "@/lib/utils";
+import { cn, formatDuration } from "@/lib/utils";
 import { resolveOutputSize } from "@/lib/ffmpegArgs";
-import { Camera, Columns2, Grid3x3, Frame, SquareDashed, Maximize2, Minimize2 } from "lucide-react";
+import { Camera, Columns2, Grid3x3, Frame, SquareDashed, Maximize2, Minimize2, Play, Pause } from "lucide-react";
 import ComparisonPreview from "./ComparisonPreview";
 import DraggableTextOverlays from "./DraggableTextOverlays";
 import { trackFeature } from "@/lib/featureTelemetry";
@@ -17,6 +17,7 @@ import { isNativeAndroid, saveBlobToAndroidDownloads } from "@/lib/nativeDownloa
 interface Props {
   file: File | null;
   recipe?: EditRecipe;
+  backgroundImageFile?: File | null;
   videoRef: RefObject<HTMLVideoElement | null>;
   selectedTextId?: string | null;
   onSelectText?: (id: string | null) => void;
@@ -33,6 +34,7 @@ interface Props {
 export default function VideoPreview({
   file,
   recipe,
+  backgroundImageFile = null,
   videoRef,
   selectedTextId = null,
   onSelectText,
@@ -46,6 +48,11 @@ export default function VideoPreview({
   const lastId = useRef(0);
   const urlRef = useRef<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [mediaDuration, setMediaDuration] = useState(0);
+  const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | null>(null);
+  const [reversePlaying, setReversePlaying] = useState(false);
+  const [forwardPlaying, setForwardPlaying] = useState(false);
+  const [reversePlayhead, setReversePlayhead] = useState(0);
   const [showOverlay, setShowOverlay] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
   const [showGridOverlay, setShowGridOverlay] = useState(false);
@@ -61,6 +68,18 @@ export default function VideoPreview({
   const imageDragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null);
   const [imageOverlayUrl, setImageOverlayUrl] = useState<{ file: File; url: string; aspectRatio: number } | null>(null);
   const onLoadedRef = useRef<(() => void) | null>(null);
+  const reverseRef = useRef(Boolean(recipe?.reverse));
+
+  useEffect(() => {
+    if (!backgroundImageFile) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The effect owns this local object URL.
+      setBackgroundImageUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(backgroundImageFile);
+    setBackgroundImageUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [backgroundImageFile]);
 
   useEffect(() => {
     const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === previewContainerRef.current);
@@ -142,7 +161,7 @@ export default function VideoPreview({
 
     const handleLoaded = () => {
       if (lastId.current !== id) return;
-      video.play().catch(() => {});
+      if (!reverseRef.current) video.play().catch(() => {});
     };
 
     onLoadedRef.current = handleLoaded;
@@ -206,6 +225,14 @@ export default function VideoPreview({
   // slider tick), re-assigning the same values on the media element.
   const keepAudio = recipe?.keepAudio;
   const speed = recipe?.speed;
+  const reverse = Boolean(recipe?.reverse);
+  const trimStart = recipe?.trimStart ?? 0;
+  const trimEnd = recipe?.trimEnd ?? null;
+
+  useEffect(() => {
+    reverseRef.current = reverse;
+  }, [reverse]);
+
   useEffect(() => {
     if (!videoRef.current || keepAudio === undefined) return;
     videoRef.current.muted = !keepAudio;
@@ -215,6 +242,112 @@ export default function VideoPreview({
     if (!videoRef.current || speed === undefined) return;
     videoRef.current.playbackRate = speed;
   }, [speed, videoRef]);
+
+  // Reverse is implemented as repeated, bounded seeks rather than a negative
+  // playbackRate (unsupported by browser media elements). The dedicated
+  // slider remains directly seekable while playback is paused or running.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.pause();
+    setReversePlaying(false);
+    const end = trimEnd ?? (Number.isFinite(video.duration) ? video.duration : 0);
+    if (reverse && video.readyState > 0) {
+      if (video.currentTime < trimStart || video.currentTime > end) video.currentTime = end;
+      setReversePlayhead(video.currentTime);
+    } else {
+      setReversePlayhead(video.currentTime || 0);
+    }
+  }, [file, reverse, trimStart, trimEnd, videoRef]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !reverse || !reversePlaying) return;
+    const end = trimEnd ?? (Number.isFinite(video.duration) ? video.duration : 0);
+    const lowerBound = Math.max(0, Math.min(trimStart, end));
+    if (video.currentTime <= lowerBound + 0.02) video.currentTime = end;
+
+    let frameId = 0;
+    let previousTime = performance.now();
+    let lastSeekAt = previousTime;
+    let lastDisplayAt = previousTime;
+    const seekFrame = (now: number) => {
+      const elapsed = Math.min(100, now - previousTime);
+      previousTime = now;
+      if (now - lastSeekAt >= 33) {
+        const next = Math.max(lowerBound, video.currentTime - (elapsed * (speed ?? 1)) / 1000);
+        video.currentTime = next;
+        lastSeekAt = now;
+        if (now - lastDisplayAt >= 80 || next <= lowerBound) {
+          setReversePlayhead(next);
+          lastDisplayAt = now;
+        }
+        if (next <= lowerBound) {
+          setReversePlaying(false);
+          return;
+        }
+      }
+      frameId = requestAnimationFrame(seekFrame);
+    };
+    frameId = requestAnimationFrame(seekFrame);
+    return () => cancelAnimationFrame(frameId);
+  }, [reverse, reversePlaying, speed, trimStart, trimEnd, videoRef]);
+
+  // Drive the supported 0.5-second fade from the exported clip timeline.
+  // Zoom/swirl/slide and per-text/overlay animations are not offered until
+  // their preview and export paths are implemented together.
+  useEffect(() => {
+    const video = videoRef.current;
+    const animationName = recipe?.animation ?? "none";
+    if (!video || (animationName !== "fade-in" && animationName !== "fade-out") || typeof video.animate !== "function") return;
+
+    const start = Math.max(0, trimStart);
+    const end = trimEnd ?? (Number.isFinite(video.duration) ? video.duration : 0);
+    const clipDuration = Math.max(0, (end - start) / Math.max(0.25, speed ?? 1));
+    const fadeDuration = Math.max(0.001, Math.min(0.5, animationName === "fade-out" ? clipDuration / 2 : clipDuration));
+    const keyframes: Keyframe[] = animationName === "fade-in"
+      ? [{ opacity: 0 }, { opacity: 1 }]
+      : [{ opacity: 1 }, { opacity: 0 }];
+    const animationDuration = fadeDuration * 1000;
+    const clipAnimation = video.animate(keyframes, { duration: animationDuration, fill: "both", easing: "linear" });
+    clipAnimation.pause();
+    const syncToPlayhead = () => {
+      const sourceElapsed = recipe?.reverse ? end - video.currentTime : video.currentTime - start;
+      const elapsed = Math.max(0, Math.min(clipDuration, sourceElapsed / Math.max(0.25, speed ?? 1)));
+      const fadeStart = animationName === "fade-out" ? Math.max(0, clipDuration - fadeDuration) : 0;
+      clipAnimation.currentTime = (elapsed - fadeStart) * 1000;
+    };
+    let frameId = 0;
+    const animateWhilePlaying = () => {
+      syncToPlayhead();
+      if (!video.paused && !video.ended) frameId = requestAnimationFrame(animateWhilePlaying);
+    };
+    const onPlay = () => {
+      cancelAnimationFrame(frameId);
+      frameId = requestAnimationFrame(animateWhilePlaying);
+    };
+    const onPause = () => {
+      cancelAnimationFrame(frameId);
+      syncToPlayhead();
+    };
+    video.addEventListener("loadeddata", syncToPlayhead);
+    video.addEventListener("timeupdate", syncToPlayhead);
+    video.addEventListener("seeking", syncToPlayhead);
+    video.addEventListener("seeked", syncToPlayhead);
+    video.addEventListener("play", onPlay);
+    video.addEventListener("pause", onPause);
+    syncToPlayhead();
+    return () => {
+      cancelAnimationFrame(frameId);
+      video.removeEventListener("loadeddata", syncToPlayhead);
+      video.removeEventListener("timeupdate", syncToPlayhead);
+      video.removeEventListener("seeking", syncToPlayhead);
+      video.removeEventListener("seeked", syncToPlayhead);
+      video.removeEventListener("play", onPlay);
+      video.removeEventListener("pause", onPause);
+      clipAnimation.cancel();
+    };
+  }, [file, recipe?.animation, recipe?.reverse, speed, trimStart, trimEnd, mediaDuration, videoRef]);
 
   /**
    * Track preview container dimensions for text overlay positioning.
@@ -256,10 +389,35 @@ export default function VideoPreview({
   // The output frame inside the viewer, shared by the framing overlay and
   // the safe-area guides (src/lib/framing.ts).
   const frame = recipe ? outputFrame(recipe, sourceRatio) : null;
+  const outputSize = recipe ? resolveOutputSize(recipe) : null;
+  const outputAspectRatio = outputSize ? outputSize.width / outputSize.height : 16 / 9;
   const overlay = showOverlay ? frame : null;
   const inset = (value: string) => parseFloat(value) / 100;
   const frameWidth = frame ? containerDimensions.width * (1 - inset(frame.left) - inset(frame.right)) : 0;
   const frameHeight = frame ? containerDimensions.height * (1 - inset(frame.top) - inset(frame.bottom)) : 0;
+  const reverseMin = Math.max(0, trimStart);
+  const reverseMax = trimEnd ?? mediaDuration;
+  const useCustomControls = reverse || Boolean(recipe?.mirror) || Boolean(recipe?.animation && recipe.animation !== "none");
+  const seekMin = reverse ? reverseMin : 0;
+  const seekMax = reverse ? Math.max(reverseMin + 0.01, reverseMax) : Math.max(0.01, mediaDuration);
+  const togglePreviewPlayback = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (!reverse) {
+      if (video.paused) video.play().catch(() => {});
+      else video.pause();
+      return;
+    }
+    if (reversePlaying) {
+      setReversePlaying(false);
+      return;
+    }
+    const end = reverseMax > reverseMin ? reverseMax : video.duration;
+    if (video.currentTime <= reverseMin + 0.02 || video.currentTime > end) video.currentTime = end;
+    setReversePlayhead(video.currentTime);
+    video.pause();
+    setReversePlaying(true);
+  };
   const imagePreviewWidth = recipe && frameWidth > 0 && imageOverlay ? imageOverlay.size * (frameWidth / resolveOutputSize(recipe).width) : 0;
   const currentImageOverlayUrl = imageOverlay && imageOverlayUrl && imageOverlayUrl.file === imageOverlay.file
     ? imageOverlayUrl.url
@@ -340,6 +498,17 @@ export default function VideoPreview({
       const video = videoRef.current;
       if (video) {
         e.preventDefault(); // Prevent default page scroll
+        if (reverse) {
+          if (reversePlaying) {
+            setReversePlaying(false);
+          } else {
+            const end = trimEnd ?? video.duration;
+            if (video.currentTime <= trimStart + 0.02) video.currentTime = end;
+            setReversePlayhead(video.currentTime);
+            setReversePlaying(true);
+          }
+          return;
+        }
         if (video.paused) {
           video.play().catch(() => {});
         } else {
@@ -362,7 +531,16 @@ export default function VideoPreview({
         className="frame-reveal relative aspect-video w-full overflow-hidden rounded-[4px] border border-[var(--viewer-frame)] bg-[var(--viewer)]"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        aria-label="Video preview (press Space to play/pause)"
+        aria-label={reverse ? "Pratinjau video mundur" : "Pratinjau video (tekan Spasi untuk putar/jeda)"}
+        style={{
+          aspectRatio: outputSize ? `${outputSize.width} / ${outputSize.height}` : undefined,
+          maxHeight: "72dvh",
+          maxWidth: outputSize ? `min(100%, calc(72dvh * ${outputAspectRatio}))` : undefined,
+          backgroundColor: recipe?.backgroundColor ?? "#000000",
+          backgroundImage: backgroundImageUrl && recipe?.framing === "fit" ? `url("${backgroundImageUrl}")` : undefined,
+          backgroundPosition: "center",
+          backgroundSize: "cover",
+        }}
       >
         {isLoading && (
           <div
@@ -375,9 +553,11 @@ export default function VideoPreview({
         {/* The video itself is never transitioned or animated. */}
         <video
           ref={videoRef}
-          controls
+          controls={!useCustomControls}
           className={cn("w-full h-full object-contain", isLoading && "invisible")}
           style={{
+            scale: recipe?.mirror ? "-1 1" : undefined,
+            objectFit: recipe?.framing === "fill" ? "cover" : "contain",
             filter: recipe
               ? `brightness(${1 + (recipe.brightness ?? 0)}) contrast(${recipe.contrast ?? 1}) saturate(${recipe.saturation ?? 1})`
               : undefined,
@@ -385,10 +565,15 @@ export default function VideoPreview({
           onLoadedData={(e) => {
             const { videoWidth, videoHeight } = e.currentTarget;
             if (videoWidth > 0 && videoHeight > 0) setSourceRatio(videoWidth / videoHeight);
+            setMediaDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0);
+            setReversePlayhead(e.currentTarget.currentTime || 0);
             setIsLoading(false);
           }}
+          onTimeUpdate={(event) => setReversePlayhead(event.currentTarget.currentTime)}
+          onPlay={() => setForwardPlaying(true)}
+          onPause={() => setForwardPlaying(false)}
           playsInline
-          muted={!recipe?.keepAudio}
+          muted={!recipe?.keepAudio || reverse}
         >
           <track kind="captions" />
         </video>
@@ -539,6 +724,37 @@ export default function VideoPreview({
           </div>
         )}
       </div>
+
+      {useCustomControls && !isLoading && (
+        <div role="toolbar" aria-label={reverse ? "Kontrol playback terbalik" : "Kontrol preview"} className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={togglePreviewPlayback}>
+            {(reverse ? reversePlaying : forwardPlaying) ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+            {reverse
+              ? reversePlaying ? "Jeda mundur" : "Putar mundur"
+              : forwardPlaying ? "Jeda" : "Putar"}
+          </button>
+          <label className="min-w-[10rem] flex-1">
+            <span className="sr-only">Posisi video, {formatDuration(reversePlayhead)}</span>
+            <input
+              type="range"
+              min={seekMin}
+              max={seekMax}
+              step="0.01"
+              value={Math.min(Math.max(reversePlayhead, seekMin), seekMax)}
+              onChange={(event) => {
+                const nextTime = Number(event.target.value);
+                if (videoRef.current) videoRef.current.currentTime = nextTime;
+                setReversePlayhead(nextTime);
+              }}
+              aria-label={reverse ? "Cari posisi video mundur" : "Cari posisi video"}
+              className="w-full accent-[var(--accent)]"
+            />
+          </label>
+          <output className="tabular text-xs text-[var(--muted)]" aria-live="off">
+            {formatDuration(reversePlayhead)} / {formatDuration(reverse ? reverseMax : mediaDuration)}
+          </output>
+        </div>
+      )}
 
       {/* Viewer toolbar: below the picture so controls never cover the video. */}
       {!isLoading && (

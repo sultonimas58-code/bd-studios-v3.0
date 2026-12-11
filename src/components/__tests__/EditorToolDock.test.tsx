@@ -19,13 +19,17 @@ describe("EditorToolDock", () => {
     expect(onSelectAction).toHaveBeenCalledWith("trim", "Trim");
   });
 
-  it("does not enable unavailable features as fake controls", () => {
-    render(<EditorToolDock enabled activeLabel={null} onSelectAction={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Animasi" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Playback" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Mirror" })).toBeDisabled();
+  it("opens the implemented feature panels rather than leaving fake disabled controls", async () => {
+    const user = userEvent.setup();
+    const onSelectAction = vi.fn();
+    render(<EditorToolDock enabled activeLabel={null} onSelectAction={onSelectAction} />);
+    expect(screen.getByRole("button", { name: "Animasi" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Playback" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Mirror" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Latar belakang" })).toBeEnabled();
-    expect(screen.getByText(/Animasi, mirror, reverse, dan latar warna\/gambar belum tersedia/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Animasi" }));
+    expect(onSelectAction).toHaveBeenCalledWith("animation", "Animasi");
+    expect(screen.getByText(/Animasi hanya berlaku untuk klip video utama/)).toBeInTheDocument();
   });
 
   it("disables every tool until media is selected", () => {

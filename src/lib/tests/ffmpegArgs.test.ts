@@ -13,6 +13,7 @@ import {
   resolveThreadCount,
   MT_THREAD_CAP,
   UNKNOWN_CORES_THREADS,
+  UNSUPPORTED_ANIMATIONS,
   type ExportArgsOptions,
 } from "../ffmpegArgs";
 import { DEFAULT_RECIPE } from "../constants";
@@ -227,6 +228,17 @@ describe("buildAudioArguments (sound only)", () => {
     expect(valuesOf(args, "-t")).toEqual(["6.000000"]);
   });
 
+  it("reverses source audio but leaves soundtrack playback forward", () => {
+    const args = audio({
+      recipe: recipe({ reverse: true, speed: 2 }),
+      music: { inputName: "music.mp3", options: { file: null, musicVolume: 100, originalAudioVolume: 40, loopMusic: false, replaceAudio: false } },
+    });
+    const graph = valuesOf(args, "-filter_complex")[0]!;
+    expect(graph).toContain("[0:a]areverse,asetpts=PTS-STARTPTS,atempo=2");
+    expect(graph).toContain("[1:a]volume=1.00[music]");
+    expect(graph).not.toContain("[1:a]areverse");
+  });
+
   it("refuses when there is no sound at all", () => {
     expect(() => audio({ hasOriginalAudio: false })).toThrow(NO_SOUND_MESSAGE);
   });
@@ -289,6 +301,100 @@ describe("buildGifArguments", () => {
   it("only adds -t when speed changes the length", () => {
     expect(gif(0).render).not.toContain("-t");
     expect(valuesOf(gif(0, { speed: 2 }).render, "-t")).toEqual(["3.000000"]);
+  });
+});
+
+describe("clip transforms and background composition", () => {
+  it("keeps soundtrack, background image, and foreground overlay input indices distinct", () => {
+    const args = buildArguments(opts({
+      recipe: recipe({ framing: "fit", mirror: true }),
+      music: { inputName: "music.mp3", options: { file: null, musicVolume: 70, originalAudioVolume: 40, loopMusic: false } },
+      background: { inputName: "background.png" },
+      overlay: { inputName: "logo.png", options: { file: null, position: "top-left", size: 120, opacity: 80 } },
+    }));
+    expect(args.slice(0, 14)).toEqual(["-i", "input.mp4", "-i", "music.mp3", "-framerate", "30", "-loop", "1", "-i", "background.png", "-i", "logo.png", "-filter_complex", expect.any(String)]);
+    const graph = valuesOf(args, "-filter_complex")[0]!;
+    expect(graph).toContain("[2:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720");
+    expect(graph).toContain("[0:v]hflip,scale=1280:720:force_original_aspect_ratio=decrease,format=rgba[fg]");
+    expect(graph).toContain("[3:v]scale=120:-2");
+    expect(graph).toContain("[1:a]volume=0.70[music]");
+    expect(graph).toContain("amix=inputs=2");
+    expect(valuesOf(args, "-map")).toEqual(["[vout]", "[aout]"]);
+  });
+
+  it("uses configured fit-bar color and applies mirror/reverse to the source video", () => {
+    const args = buildArguments(opts({ recipe: recipe({ backgroundColor: "#345678", mirror: true, reverse: true }) }));
+    const vf = valuesOf(args, "-vf")[0]!;
+    expect(vf).toContain("reverse");
+    expect(vf).toContain("hflip");
+    expect(vf).toContain("pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=0x345678");
+  });
+
+  it("sets the still background input to the source frame rate instead of image2's 25 fps default", () => {
+    const args = buildArguments(opts({
+      recipe: recipe({ framing: "fit" }),
+      background: { inputName: "background.png" },
+      videoFrameRate: 29.97,
+    }));
+    expect(args.slice(2, 8)).toEqual(["-framerate", "29.97", "-loop", "1", "-i", "background.png"]);
+  });
+
+  it("normalizes an unsupported background color to the same safe color for export", () => {
+    const filter = valuesOf(buildArguments(opts({ recipe: recipe({ backgroundColor: "rebeccapurple" }) })), "-vf")[0]!;
+    expect(filter).toContain("pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=0x000000");
+  });
+
+  it("reverses source audio but leaves replacement or mixed soundtrack audio forward", () => {
+    const mixed = { inputName: "music.mp3", options: { file: null, musicVolume: 75, originalAudioVolume: 50, loopMusic: false, replaceAudio: false } };
+    const mixedGraph = valuesOf(buildArguments(opts({ recipe: recipe({ reverse: true }), music: mixed })), "-filter_complex")[0]!;
+    expect(mixedGraph).toContain("[0:a]areverse,asetpts=PTS-STARTPTS");
+    expect(mixedGraph).toContain("[1:a]volume=0.75[music]");
+    expect(mixedGraph).not.toContain("[1:a]areverse");
+    const replaced = { ...mixed, options: { ...mixed.options, replaceAudio: true } };
+    const replacedGraph = valuesOf(buildArguments(opts({ recipe: recipe({ reverse: true }), music: replaced })), "-filter_complex")[0]!;
+    expect(replacedGraph).toContain("[1:a]volume=0.75[aout]");
+    expect(replacedGraph).not.toContain("[0:a]");
+  });
+
+  it("implements fades and rejects unimplemented animation modes explicitly", () => {
+    expect(valuesOf(buildArguments(opts({ recipe: recipe({ animation: "fade-in" }) })), "-vf")[0]).toContain("fade=t=in:st=0:d=0.5");
+    expect(valuesOf(buildArguments(opts({ recipe: recipe({ animation: "fade-out" }) })), "-vf")[0]).toContain("fade=t=out:st=5.500000:d=0.500000");
+    expect(UNSUPPORTED_ANIMATIONS).toEqual(["zoom-in", "zoom-out", "swirl", "slide-right"]);
+    for (const animation of UNSUPPORTED_ANIMATIONS) {
+      expect(() => buildArguments(opts({ recipe: recipe({ animation }) }))).toThrow(/not supported by this FFmpeg build/);
+    }
+  });
+});
+
+describe("GIF transform coverage", () => {
+  it("applies fit background, mirror, reverse, fade and logo with correct two-pass indices", () => {
+    const { palette, render } = buildGifArguments({
+      recipe: recipe({ format: "gif", mirror: true, reverse: true, animation: "fade-in" }),
+      inputName: "input.gif",
+      paletteName: "palette.png",
+      outputName: "output.gif",
+      targetW: 480,
+      targetH: 270,
+      videoDuration: 6,
+      background: { inputName: "background.png" },
+      overlay: { inputName: "logo.png", options: { file: null, position: "bottom-right", size: 96, opacity: 100 } },
+      threads: 0,
+    });
+    expect(palette.slice(0, 14)).toEqual(["-i", "input.gif", "-framerate", "30", "-loop", "1", "-i", "background.png", "-i", "logo.png", "-filter_complex", expect.any(String), "-map", "[palette]"]);
+    expect(render.slice(0, 16)).toEqual(["-i", "input.gif", "-i", "palette.png", "-framerate", "30", "-loop", "1", "-i", "background.png", "-i", "logo.png", "-filter_complex", expect.any(String), "-map", "[out]"]);
+    const paletteGraph = valuesOf(palette, "-filter_complex")[0]!;
+    const renderGraph = valuesOf(render, "-filter_complex")[0]!;
+    for (const graph of [paletteGraph, renderGraph]) {
+      expect(graph).toContain("reverse");
+      expect(graph).toContain("hflip");
+      expect(graph).toContain("fade=t=in:st=0:d=0.5");
+      expect(graph).toContain("[back][fg]overlay");
+    }
+    expect(paletteGraph).toContain("[2:v]scale=96:-2");
+    expect(renderGraph).toContain("[3:v]scale=96:-2");
+    expect(paletteGraph.indexOf("text='BD Studio'")).toBeLessThan(paletteGraph.indexOf("[2:v]scale=96:-2"));
+    expect(renderGraph.indexOf("text='BD Studio'")).toBeLessThan(renderGraph.indexOf("[3:v]scale=96:-2"));
+    expect(renderGraph).toContain("[vimage][1:v]paletteuse[out]");
   });
 });
 

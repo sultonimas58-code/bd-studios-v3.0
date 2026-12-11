@@ -13,8 +13,8 @@ export default function AboutContact() {
         <h2 id="about-title">{text("Tentang Aplikasi", "About the app")}</h2>
         <p>
           {text(
-            "BD Cut adalah editor video karya Bang D'Jack (Muhammad Zakqria Sultoni) dari BD Studios Blitar. Video diproses langsung di perangkat Anda; file tidak diunggah atau disimpan di server. Susun media, atur tampilan, lalu ekspor dan unduh hasilnya.",
-            "BD Cut is a video editor created by Bang D'Jack (Muhammad Zakqria Sultoni) of BD Studios Blitar. Media is processed on your device; files are not uploaded to or stored on a server. Arrange your media, adjust the look, then export and download the result."
+            "BD Cut adalah editor video karya Bang D'Jack (Muhammad Zakaria Sultoni) dari BD Studios Blitar. Video diproses langsung di perangkat Anda; file tidak diunggah atau disimpan di server. Susun media, atur tampilan, lalu ekspor dan unduh hasilnya.",
+            "BD Cut is a video editor created by Bang D'Jack (Muhammad Zakaria Sultoni) of BD Studios Blitar. Media is processed on your device; files are not uploaded to or stored on a server. Arrange media, adjust the look, then export and download the result."
           )}
         </p>
         <div className="bd-privacy-note"><ShieldCheck size={16} aria-hidden="true" /> {text("Privat di perangkat • tanpa akun • tanpa watermark", "Private on-device • no account • no watermark")}</div>

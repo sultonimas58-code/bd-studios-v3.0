@@ -7,6 +7,23 @@ export type VideoFormat = "mp4" | "webm" | "mkv" | "gif";
 /** Sound only: the video's audio with the edit's trim, speed, volume and soundtrack. */
 export type AudioFormat = "mp3" | "wav";
 export type OutputFormat = VideoFormat | AudioFormat;
+export type ClipAnimation = "none" | "fade-in" | "fade-out" | "zoom-in" | "zoom-out" | "swirl" | "slide-right";
+
+const SAFE_BACKGROUND_COLORS = new Set([
+  "black", "white", "red", "green", "blue", "yellow", "cyan", "magenta",
+  "gray", "grey", "orange", "purple", "pink", "brown", "navy", "teal",
+  "olive", "maroon", "silver", "lime", "aqua", "fuchsia",
+]);
+
+/** Values supported by both CSS preview and FFmpeg export; invalid legacy values become black. */
+export function normalizeBackgroundColor(value: unknown): string {
+  if (typeof value !== "string") return "#000000";
+  const color = value.trim();
+  if (/^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase();
+  const named = color.toLowerCase();
+  return SAFE_BACKGROUND_COLORS.has(named) ? named : "#000000";
+}
+
 export const OUTPUT_FORMATS: readonly OutputFormat[] = ["mp4", "webm", "mkv", "gif", "mp3", "wav"];
 
 export function isAudioFormat(format: string): format is AudioFormat {
@@ -46,6 +63,10 @@ export interface EditRecipe {
   trimStart: number;
   trimEnd: number | null;
   rotate: 0 | 90 | 180 | 270;
+  reverse: boolean;
+  mirror: boolean;
+  animation: ClipAnimation;
+  backgroundColor: string;
   keepAudio: boolean;
   normalizeAudio: boolean;
   speed: number;
@@ -167,6 +188,11 @@ export function isValidRecipe(value: unknown): value is EditRecipe {
   if (typeof v.trimStart !== "number" || !isFinite(v.trimStart)) return false;
   if (!(v.trimEnd === null || (typeof v.trimEnd === "number" && isFinite(v.trimEnd)))) return false;
   if (![0, 90, 180, 270].includes(v.rotate)) return false;
+  // New transform properties may be absent in persisted recipes created by older builds.
+  if (v.reverse !== undefined && typeof v.reverse !== "boolean") return false;
+  if (v.mirror !== undefined && typeof v.mirror !== "boolean") return false;
+  if (v.animation !== undefined && !["none", "fade-in", "fade-out", "zoom-in", "zoom-out", "swirl", "slide-right"].includes(v.animation)) return false;
+  if (v.backgroundColor !== undefined && typeof v.backgroundColor !== "string") return false;
   if (typeof v.keepAudio !== "boolean") return false;
   if (typeof v.normalizeAudio !== "boolean") return false;
   if (typeof v.speed !== "number" || !isFinite(v.speed)) return false;

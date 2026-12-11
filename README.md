@@ -7,7 +7,7 @@ BD Cut 3 adalah editor video berbasis browser dari **BD Studios Blitar**. Proyek
 
 ## Kreator dan kontak
 
-Kreator: **Bang D'Jack (Muhammad Zakqria Sultoni)**
+Kreator: **Bang D'Jack (Muhammad Zakaria Sultoni)**
 
 Studio: **BD Studios Blitar**
 
@@ -42,7 +42,7 @@ Build static untuk Vercel:
 npm run build
 ```
 
-`vercel.json` menetapkan perintah install `npm ci`, build `npm run build`, dan output `out/`. `next.config.ts` memakai Next.js static export; pemrosesan media lokal tidak memerlukan server, database, login, atau secret environment variable.
+`vercel.json` menetapkan perintah install `npm ci`, build `npm run build`, dan header keamanan/cache. `next.config.ts` mengaktifkan Next.js static export (`output: "export"`) dan menghasilkan situs di `out/`. Saat menghubungkan repo di Vercel, gunakan framework preset Next.js dan biarkan platform mendeteksi hasil build; jangan set Output Directory kustom ke `out`, karena itu dapat membuat Vercel mencari `routes-manifest.json` yang memang tidak menjadi bagian dari static export. Pemrosesan media lokal tidak memerlukan server, database, login, atau secret environment variable.
 Skrip build juga menyalin asset ONNX Runtime Web yang dipin ke `public/` dan menyiapkan manifest service worker di output statis.
 
 ## Aset runtime lokal
@@ -61,3 +61,7 @@ Hasil render disediakan untuk diunduh langsung. Media dan project tidak disimpan
 ## Lisensi dan atribusi
 
 Lisensi proyek tercantum pada `LICENSE`; lisensi komponen pihak ketiga ada di `docs/THIRD_PARTY_NOTICES.md`. Model ONNX mempunyai lisensi tersendiri; lihat `docs/AI_ENGINE.md` sebelum mendistribusikan ulang model atau mengubah penggunaan komersialnya.
+
+## Referensi teknis
+
+Braincut oleh Braian PLAKU ([repositori sumber](https://github.com/swimmingbrain/braincut), lisensi MIT) ditinjau sebagai referensi untuk perilaku reverse, transform/mirror, animasi, dan komposisi latar. BD Cut 3 tetap memakai jalur editor dan ekspor FFmpeg.wasm miliknya sendiri; tidak ada aplikasi, aset, atau kode substantif Braincut yang disalin.

@@ -14,7 +14,7 @@ export default function SettingsPageContent() {
 
   return (
     <div className="bd-settings-page">
-      <Link href="/index.html" className="bd-back-link">
+      <Link href="/" className="bd-back-link">
         <ArrowLeft size={19} aria-hidden="true" /> {en ? "Back to home" : "Kembali ke Beranda"}
       </Link>
 
@@ -95,7 +95,7 @@ export default function SettingsPageContent() {
           <div className="bd-creator-credit">
             <span>{en ? "Creator" : "Pencipta"}</span>
             <strong>Bang D’Jack</strong>
-            <small>Muhammad Zakqria Sultoni</small>
+            <small>Muhammad Zakaria Sultoni</small>
           </div>
           <p className="bd-version-note">BD Studios Blitar · © 2026 · v{APP_VERSION}</p>
         </div>

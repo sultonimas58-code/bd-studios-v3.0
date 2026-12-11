@@ -1,4 +1,4 @@
-import { EditRecipe, BackgroundMusicOptions, ImageOverlayOptions, OverlayPosition } from "./types";
+import { EditRecipe, BackgroundMusicOptions, ImageOverlayOptions, OverlayPosition, normalizeBackgroundColor } from "./types";
 import { buildTextFilter, TEXT_FONT_FILE } from "./text-overlay";
 import { cropFilter } from "./crop";
 import { capTo1080p, getPresetById } from "./presets";
@@ -139,7 +139,52 @@ export function buildBrandWatermarkFilter(targetW: number, targetH: number): str
   return `drawtext=fontfile=${TEXT_FONT_FILE}:text='BD Studio':x=${padX}:y=${padY}:fontsize=${fontSize}:fontcolor=white@0.65:fix_bounds=1`;
 }
 
-export function buildVideoFilter(input: EditRecipe, targetW: number, targetH: number): string {
+const SUPPORTED_ANIMATIONS = new Set(["none", "fade-in", "fade-out"]);
+export const UNSUPPORTED_ANIMATIONS = ["zoom-in", "zoom-out", "swirl", "slide-right"] as const;
+
+function checkedBackgroundColor(value: string): string {
+  const color = normalizeBackgroundColor(value);
+  return color.startsWith("#") ? `0x${color.slice(1)}` : color;
+}
+
+function safeBackgroundFrameRate(value: number | undefined): number {
+  return Number.isFinite(value) && value! >= 1 && value! <= 240 ? Number(value!.toFixed(3)) : 30;
+}
+
+function animationFilters(recipe: EditRecipe, videoDuration: number, transparentFit = false): string[] {
+  const animation = recipe.animation ?? "none";
+  if (!SUPPORTED_ANIMATIONS.has(animation)) {
+    throw new Error(`The “${animation}” clip animation is not supported by this FFmpeg build.`);
+  }
+  if (animation === "none") return [];
+  const duration = expectedOutputSeconds(recipe, videoDuration);
+  if (animation === "fade-out" && duration === null) throw new Error("Fade-out requires a known clip duration.");
+  const fadeDuration = Math.max(0.001, Math.min(0.5, (duration ?? 0.5) / 2));
+  const destination = transparentFit ? "alpha=1" : `c=${checkedBackgroundColor(recipe.backgroundColor)}`;
+  if (animation === "fade-in") {
+    const startFade = Math.max(0.001, Math.min(0.5, duration ?? 0.5));
+    return [`fade=t=in:st=0:d=${Number(startFade.toFixed(6))}:${destination}`];
+  }
+  return [`fade=t=out:st=${Math.max(0, duration! - fadeDuration).toFixed(6)}:d=${fadeDuration.toFixed(6)}:${destination}`];
+}
+
+function buildVideoDecorations(recipe: EditRecipe, targetW: number, targetH: number): string[] {
+  const filters: string[] = [];
+  const timing = { trimStart: recipe.trimStart, trimEnd: recipe.trimEnd, speed: recipe.speed };
+  for (const overlay of recipe.textOverlays || []) {
+    const text = buildTextFilter(overlay, targetW, targetH, timing);
+    if (text) filters.push(text);
+  }
+  filters.push(buildBrandWatermarkFilter(targetW, targetH));
+  return filters;
+}
+
+export function buildVideoFilter(
+  input: EditRecipe,
+  targetW: number,
+  targetH: number,
+  options: { transparentFit?: boolean; includeDecorations?: boolean; videoDuration?: number } = {}
+): string {
   const recipe = withSafeTimes(input);
   const filters: string[] = [];
 
@@ -157,6 +202,7 @@ export function buildVideoFilter(input: EditRecipe, targetW: number, targetH: nu
   const crop = cropFilter(recipe.crop);
   if (crop) filters.push(crop);
 
+  if (recipe.reverse) filters.push("reverse");
   if (recipe.stabilization) {
     filters.push("deshake");
   }
@@ -168,12 +214,12 @@ export function buildVideoFilter(input: EditRecipe, targetW: number, targetH: nu
   } else if (recipe.rotate === 270) {
     filters.push("transpose=2");
   }
+  if (recipe.mirror) filters.push("hflip");
 
   if (recipe.framing === "fit") {
-    filters.push(
-      `scale=${targetW}:${targetH}:force_original_aspect_ratio=decrease`,
-      `pad=${targetW}:${targetH}:(ow-iw)/2:(oh-ih)/2:color=black`
-    );
+    filters.push(`scale=${targetW}:${targetH}:force_original_aspect_ratio=decrease`);
+    if (options.transparentFit) filters.push("format=rgba");
+    else filters.push(`pad=${targetW}:${targetH}:(ow-iw)/2:(oh-ih)/2:color=${checkedBackgroundColor(recipe.backgroundColor)}`);
   } else {
     filters.push(
       `scale=${targetW}:${targetH}:force_original_aspect_ratio=increase`,
@@ -191,7 +237,7 @@ export function buildVideoFilter(input: EditRecipe, targetW: number, targetH: nu
 
   // Normalize timestamps only when needed — trim or speed change both
   // require a clean 0-based timeline to produce correct output duration.
-  if (recipe.trimStart > 0 || recipe.trimEnd !== null || recipe.speed !== 1) {
+  if (recipe.trimStart > 0 || recipe.trimEnd !== null || recipe.speed !== 1 || recipe.reverse) {
     filters.push("setpts=PTS-STARTPTS");
   }
 
@@ -215,17 +261,14 @@ export function buildVideoFilter(input: EditRecipe, targetW: number, targetH: nu
     );
   }
 
-  const textOverlays = recipe.textOverlays || [];
-  const timing = { trimStart: recipe.trimStart, trimEnd: recipe.trimEnd, speed: recipe.speed };
-  textOverlays.forEach((overlay) => {
-    const text = buildTextFilter(overlay, targetW, targetH, timing);
-    if (text) filters.push(text);
-  });
+  // Animate only the primary clip layer. Text, watermark and user image
+  // overlays are composed afterward and therefore remain independently visible.
+  filters.push(...animationFilters(recipe, options.videoDuration ?? 0, Boolean(options.transparentFit)));
 
-  // The BD Cut Studio brand watermark is part of every rendered video,
-  // including GIF; audio-only exports use a separate audio graph.
-  filters.push(buildBrandWatermarkFilter(targetW, targetH));
-
+  // Drawtext and watermark retain output-frame coordinates after clip filters.
+  if (options.includeDecorations !== false) {
+    filters.push(...buildVideoDecorations(recipe, targetW, targetH));
+  }
   return filters.join(",");
 }
 
@@ -329,7 +372,9 @@ export function buildAudioArguments({
 }: AudioArgsOptions): string[] {
   if (!hasOriginalAudio && !music) throw new Error(NO_SOUND_MESSAGE);
   const recipe = withSafeTimes(input);
-  const af = hasOriginalAudio ? [buildAudioTrimFilter(recipe), buildAudioFilter(recipe)].filter(Boolean).join(",") : "";
+  const af = hasOriginalAudio
+    ? [buildAudioTrimFilter(recipe), recipe.reverse ? "areverse,asetpts=PTS-STARTPTS" : "", buildAudioFilter(recipe)].filter(Boolean).join(",")
+    : "";
   const args: string[] = [...inputThreadArgs(threads), "-i", inputName];
   if (music) {
     if (music.options.loopMusic) args.push("-stream_loop", "-1");
@@ -390,6 +435,9 @@ export interface ExportArgsOptions {
   hasOriginalAudio: boolean;
   music?: { inputName: string; options: BackgroundMusicOptions };
   overlay?: { inputName: string; options: ImageOverlayOptions };
+  background?: { inputName: string };
+  /** Source rate for the still background input; prevents image2's 25 fps default. */
+  videoFrameRate?: number;
   /** From resolveThreadCount; 0 for the single-threaded core. */
   threads: number;
 }
@@ -405,17 +453,25 @@ export function buildArguments({
   hasOriginalAudio,
   music,
   overlay,
+  background,
+  videoFrameRate,
   threads,
 }: ExportArgsOptions): string[] {
   const recipe = withSafeTimes(input);
-  const vf = buildVideoFilter(recipe, targetW, targetH);
+  const useBackground = Boolean(background && recipe.framing === "fit");
+  const vf = buildVideoFilter(recipe, targetW, targetH, {
+    transparentFit: useBackground,
+    includeDecorations: !useBackground,
+    videoDuration,
+  });
   const audioTrim = hasOriginalAudio ? buildAudioTrimFilter(recipe) : "";
   const audioSpeed = hasOriginalAudio ? buildAudioFilter(recipe) : "";
-  const afParts = [audioTrim, audioSpeed].filter(Boolean);
+  const afParts = [audioTrim, recipe.reverse ? "areverse,asetpts=PTS-STARTPTS" : "", audioSpeed].filter(Boolean);
   const af = afParts.join(",");
 
   const musicIdx = 1;
-  const overlayIdx = music ? 2 : 1;
+  const backgroundIdx = 1 + Number(Boolean(music));
+  const overlayIdx = 1 + Number(Boolean(music)) + Number(useBackground);
 
   const args: string[] = [];
   args.push(...inputThreadArgs(threads), "-i", inputName);
@@ -423,11 +479,12 @@ export function buildArguments({
     if (music.options.loopMusic) args.push("-stream_loop", "-1");
     args.push("-i", music.inputName);
   }
+  if (useBackground) args.push("-framerate", String(safeBackgroundFrameRate(videoFrameRate)), "-loop", "1", "-i", background!.inputName);
   if (overlay) {
     args.push("-i", overlay.inputName);
   }
 
-  const needsFilterComplex = Boolean(overlay || music);
+  const needsFilterComplex = Boolean(overlay || music || useBackground);
   const shouldKeepAudio = recipe.keepAudio && (hasOriginalAudio || Boolean(music));
   let usesFilterComplex = false;
 
@@ -435,7 +492,14 @@ export function buildArguments({
     const filterParts: string[] = [];
     let videoOut = "[0:v]";
 
-    if (vf) {
+    if (useBackground) {
+      filterParts.push(`[${backgroundIdx}:v]scale=${targetW}:${targetH}:force_original_aspect_ratio=increase,crop=${targetW}:${targetH},setsar=1[back]`);
+      filterParts.push(`[0:v]${vf}[fg]`);
+      filterParts.push(`[back][fg]overlay=(W-w)/2:(H-h)/2:shortest=1[composite]`);
+      const decorations = buildVideoDecorations(recipe, targetW, targetH);
+      filterParts.push(`[composite]${decorations.join(",")}[vbase]`);
+      videoOut = "[vbase]";
+    } else if (vf) {
       filterParts.push(`[0:v]${vf}[vbase]`);
       videoOut = "[vbase]";
     }
@@ -516,6 +580,8 @@ export interface GifArgsOptions {
   targetH: number;
   videoDuration: number;
   overlay?: { inputName: string; options: ImageOverlayOptions };
+  background?: { inputName: string };
+  videoFrameRate?: number;
   threads: number;
 }
 
@@ -529,31 +595,73 @@ export function buildGifArguments({
   targetH,
   videoDuration,
   overlay,
+  background,
+  videoFrameRate,
   threads,
 }: GifArgsOptions): { palette: string[]; render: string[] } {
   const recipe = withSafeTimes(input);
-  const vf = buildVideoFilter(recipe, targetW, targetH);
+  const useBackground = Boolean(background && recipe.framing === "fit");
+  const vf = buildVideoFilter(recipe, targetW, targetH, {
+    transparentFit: useBackground,
+    includeDecorations: !useBackground,
+    videoDuration,
+  });
+  const decorate = (sourceLabel: string, outputLabel: string) => {
+    const chain = buildVideoDecorations(recipe, targetW, targetH).join(",");
+    return `${sourceLabel}${chain ? `${chain},` : ""}format=rgb24${outputLabel}`;
+  };
+  const compose = (bgIdx: number, logoIdx: number | null, resultLabel: string) => {
+    const parts = [`[${bgIdx}:v]scale=${targetW}:${targetH}:force_original_aspect_ratio=increase,crop=${targetW}:${targetH},setsar=1[back]`,
+      `[0:v]${vf}[fg]`, "[back][fg]overlay=(W-w)/2:(H-h)/2:shortest=1[composite]"];
+    let videoLabel = "[composite]";
+    parts.push(decorate(videoLabel, "[decorated]"));
+    videoLabel = "[decorated]";
+    if (logoIdx !== null && overlay) {
+      parts.push(...imageOverlayFilters(videoLabel, logoIdx, overlay.options, "vimage"));
+      videoLabel = "[vimage]";
+    }
+    parts.push(`${videoLabel}format=rgb24${resultLabel}`);
+    return parts.join(";");
+  };
   const vfWithPalette = vf ? `${vf},palettegen` : "palettegen";
   const vfWithPaletteUse = vf ? `[0:v]${vf}[x];[x][1:v]paletteuse` : "[0:v][1:v]paletteuse";
   // The trim filter already bounds the clip; -t is only needed when speed
   // changes the output length.
   const durationArgs = recipe.speed !== 1 ? outputDurationArgs(recipe, videoDuration) : [];
 
+  const paletteInputs = ["-i", inputName];
+  if (useBackground) paletteInputs.push("-framerate", String(safeBackgroundFrameRate(videoFrameRate)), "-loop", "1", "-i", background!.inputName);
+  if (overlay) paletteInputs.push("-i", overlay.inputName);
+  const paletteOverlayIdx = Number(useBackground) + 1;
+  const paletteComplex = useBackground
+    ? compose(1, overlay ? paletteOverlayIdx : null, "[palvideo]") + ";[palvideo]palettegen[palette]"
+    : overlay
+      ? `[0:v]${vf}[vbase];${imageOverlayFilters("[vbase]", 1, overlay.options, "vimage").join(";")};[vimage]palettegen[palette]`
+      : null;
+
+  const renderInputs = ["-i", inputName, "-i", paletteName];
+  if (useBackground) renderInputs.push("-framerate", String(safeBackgroundFrameRate(videoFrameRate)), "-loop", "1", "-i", background!.inputName);
+  if (overlay) renderInputs.push("-i", overlay.inputName);
+  const renderOverlayIdx = useBackground ? 3 : 2;
+  const renderComplex = useBackground
+    ? `${compose(2, overlay ? renderOverlayIdx : null, "[vimage]")};[vimage][1:v]paletteuse[out]`
+    : overlay
+      ? `[0:v]${vf}[vbase];${imageOverlayFilters("[vbase]", 2, overlay.options, "vimage").join(";")};[vimage][1:v]paletteuse[out]`
+      : null;
+
   return {
     palette: assertFiniteArgs([
-      ...inputThreadArgs(threads), "-i", inputName,
-      ...(overlay ? ["-i", overlay.inputName] : []),
-      ...(overlay
-        ? ["-filter_complex", `[0:v]${vf}[vbase];${imageOverlayFilters("[vbase]", 1, overlay.options, "vimage").join(";")};[vimage]palettegen[palette]`, "-map", "[palette]"]
+      ...inputThreadArgs(threads), ...paletteInputs,
+      ...(paletteComplex
+        ? ["-filter_complex", paletteComplex, "-map", "[palette]"]
         : ["-vf", vfWithPalette]),
-      ...durationArgs, ...outputThreadArgs(threads, Boolean(overlay)),
+      ...durationArgs, ...outputThreadArgs(threads, Boolean(paletteComplex)),
       "-y", paletteName,
     ]),
     render: assertFiniteArgs([
-      ...inputThreadArgs(threads), "-i", inputName, "-i", paletteName,
-      ...(overlay ? ["-i", overlay.inputName] : []),
-      ...(overlay
-        ? ["-filter_complex", `[0:v]${vf}[vbase];${imageOverlayFilters("[vbase]", 2, overlay.options, "vimage").join(";")};[vimage][1:v]paletteuse[out]`, "-map", "[out]"]
+      ...inputThreadArgs(threads), ...renderInputs,
+      ...(renderComplex
+        ? ["-filter_complex", renderComplex, "-map", "[out]"]
         : ["-lavfi", vfWithPaletteUse]),
       ...durationArgs, ...outputThreadArgs(threads, true),
       "-y", outputName,

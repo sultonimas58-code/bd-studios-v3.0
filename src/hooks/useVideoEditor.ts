@@ -10,6 +10,7 @@ import {
   TimelineTrack,
   MultiTrackEditorState,
   isValidRecipe,
+  normalizeBackgroundColor,
   OUTPUT_FORMATS,
   isAudioFormat,
 } from "@/lib/types";
@@ -283,9 +284,10 @@ function decodeRecipe(encoded: string): Partial<EditRecipe> | null {
     // out-of-range numbers, invalid enum strings, or other unexpected
     // values into the editor state. If any field fails, the whole link
     // is rejected and the editor starts from safe defaults.
-    const merged = { ...DEFAULT_RECIPE, ...decoded };
+    const normalized = { ...decoded, backgroundColor: normalizeBackgroundColor(decoded.backgroundColor) };
+    const merged = { ...DEFAULT_RECIPE, ...normalized };
     if (!isValidRecipe(merged)) return null;
-    return decoded as Partial<EditRecipe>;
+    return normalized as Partial<EditRecipe>;
   } catch {
     return null;
   }
@@ -301,6 +303,13 @@ function isValidValue(key: keyof EditRecipe, val: any): boolean {
       return typeof val === "number" && !isNaN(val) && val >= 16 && val <= 1920;
     case "framing":
       return val === "fit" || val === "fill";
+    case "animation":
+      return ["none", "fade-in", "fade-out"].includes(val);
+    case "reverse":
+    case "mirror":
+      return typeof val === "boolean";
+    case "backgroundColor":
+      return typeof val === "string" && /^#[\da-f]{6}$/i.test(val);
     case "trimStart":
       return typeof val === "number" && !isNaN(val) && val >= 0;
     case "trimEnd":
@@ -332,6 +341,9 @@ function isValidValue(key: keyof EditRecipe, val: any): boolean {
 
 export function useVideoEditor() {
   const [file, setFile] = useState<File | null>(null);
+  // The selected image stays local to this editing session; recipe settings
+  // continue to use the normal undoable history.
+  const [backgroundImageFile, setBackgroundImageFile] = useState<File | null>(null);
   const [duration, setDuration] = useState<number>(0);
   const [videoMetadata, setVideoMetadata] = useState<{
     width: number;
@@ -698,6 +710,7 @@ export function useVideoEditor() {
 
   const handleFileSelect = useCallback((selectedFile: File | null) => {
     fileChosenAtRef.current = selectedFile ? performance.now() : null;
+    setBackgroundImageFile(null);
     setResult(null);
     setStatus("idle");
     setError(null);
@@ -887,7 +900,8 @@ export function useVideoEditor() {
           // Same export, same edits, on the slower but sturdier engine.
           attempt.engineFallback(reason);
           setExportNotice("Switched to the single-threaded engine and started again. This takes longer.");
-        }
+        },
+        backgroundImageFile
       );
       if (exportCancelledRef.current) return;
 
@@ -938,6 +952,7 @@ export function useVideoEditor() {
     overlaySize,
     overlayX,
     overlayY,
+    backgroundImageFile,
     recipe,
     result,
     status,
@@ -1067,6 +1082,7 @@ export function useVideoEditor() {
     lastFailureRef.current = null;
     if (result?.blobUrl) URL.revokeObjectURL(result.blobUrl);
     setFile(null);
+    setBackgroundImageFile(null);
     setVideoMetadata(null);
     setDuration(0);
     resetEdit((prev) => toEditState(DEFAULT_RECIPE, prev.imageOverlay));
@@ -1095,6 +1111,7 @@ export function useVideoEditor() {
     pendingSaveRef.current = null;
     clearSavedEditorData();
     setFile(null);
+    setBackgroundImageFile(null);
     setVideoMetadata(null);
     setDuration(0);
     setResult(null);
@@ -1259,6 +1276,8 @@ export function useVideoEditor() {
   return {
     videoMetadata,
     file,
+    backgroundImageFile,
+    setBackgroundImageFile,
     duration,
     recipe,
     status,

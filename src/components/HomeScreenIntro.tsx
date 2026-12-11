@@ -9,7 +9,7 @@ export default function HomeScreenIntro() {
   return (
     <div className="bd-home-shell">
       <header className="bd-home-header" role="banner">
-        <Link href="/index.html" className="bd-home-brand" aria-label="BD Studios Apps, beranda">
+        <Link href="/" className="bd-home-brand" aria-label="BD Studios Apps, beranda">
           <BrandLogo size={48} className="bd-home-logo" />
           <span className="bd-home-brand-copy">
             <strong>BD STUDIOS</strong>

@@ -49,6 +49,7 @@ import {
   Files,
   Combine,
   House,
+  Image as ImageIcon,
   ShieldCheck,
 } from "lucide-react";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
@@ -253,6 +254,8 @@ function qualityLabel(crf: number) {
 export default function VideoEditor() {
   const {
     file,
+    backgroundImageFile,
+    setBackgroundImageFile,
     duration,
     recipe,
     status,
@@ -339,9 +342,13 @@ export default function VideoEditor() {
     crop: false,
     rotation: false,
     adjust: false,
+    animation: false,
     text: false,
     audio: false,
+    playback: false,
     overlay: false,
+    mirror: false,
+    background: false,
     subtitle: false,
     join: false,
     batch: false,
@@ -363,16 +370,16 @@ export default function VideoEditor() {
       Trim: "trim",
       Musik: "audio",
       Filter: "adjust",
-      Animasi: "adjust",
+      Animasi: "animation",
       Teks: "text",
       Overlay: "overlay",
       Kecepatan: "audio",
       Subtitle: "subtitle",
       "Peningkat HD": "export",
-      "Latar belakang": "resize",
+      "Latar belakang": "background",
       Volume: "audio",
-      Playback: "audio",
-      Mirror: "rotation",
+      Playback: "playback",
+      Mirror: "mirror",
       Potong: "crop",
     };
     const section = sectionForTool[label] ?? target;
@@ -390,6 +397,10 @@ export default function VideoEditor() {
     }, 40);
   };
   const downloadRef = useRef<HTMLDivElement>(null);
+  const backgroundFileInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (backgroundFileInputRef.current) backgroundFileInputRef.current.value = "";
+  }, [file]);
 
   /**
    * Updates a text overlay property and syncs with recipe.
@@ -544,6 +555,7 @@ export default function VideoEditor() {
                     <VideoPreview
                       file={file}
                       recipe={recipe}
+                      backgroundImageFile={backgroundImageFile}
                       videoRef={videoRef}
                       selectedTextId={selectedTextId}
                       onSelectText={setSelectedTextId}
@@ -683,6 +695,25 @@ export default function VideoEditor() {
                 </AccordionSection>
 
                 <AccordionSection
+                  id="mirror"
+                  icon={<RotateCw size={15} />}
+                  title="Mirror"
+                  summary={recipe.mirror ? "Aktif" : "Mati"}
+                  isOpen={openSections.mirror}
+                  onToggle={() => toggleSection("mirror")}
+                >
+                  <label className="flex cursor-pointer items-center gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={recipe.mirror}
+                      onChange={(event) => updateRecipe({ mirror: event.target.checked })}
+                    />
+                    <span>Balik klip secara horizontal</span>
+                  </label>
+                  <p className="mt-2 text-xs text-[var(--muted)]">Berlaku pada video utama di preview dan hasil ekspor.</p>
+                </AccordionSection>
+
+                <AccordionSection
                   id="adjust"
                   icon={<SlidersHorizontal size={15} />}
                   title="Atur warna"
@@ -691,6 +722,80 @@ export default function VideoEditor() {
                   onToggle={() => toggleSection("adjust")}
                 >
                   <AdjustmentsControl recipe={recipe} onChange={updateRecipe} file={file} />
+                </AccordionSection>
+
+                <AccordionSection
+                  id="animation"
+                  icon={<SlidersHorizontal size={15} />}
+                  title="Animasi klip"
+                  summary={recipe.animation === "none" ? "Tidak ada" : recipe.animation}
+                  isOpen={openSections.animation}
+                  onToggle={() => toggleSection("animation")}
+                >
+                  <label className="grid gap-2 text-sm">
+                    <span>Pilih animasi untuk video utama</span>
+                    <select
+                      className="select w-full"
+                      value={recipe.animation}
+                      onChange={(event) => updateRecipe({ animation: event.target.value as typeof recipe.animation })}
+                    >
+                      <option value="none">Tidak ada</option>
+                      <option value="fade-in">Fade in</option>
+                      <option value="fade-out">Fade out</option>
+                      <option value="zoom-in" disabled>Zoom in (belum tersedia untuk ekspor)</option>
+                      <option value="zoom-out" disabled>Zoom out (belum tersedia untuk ekspor)</option>
+                      <option value="swirl" disabled>Swirl (belum tersedia untuk ekspor)</option>
+                      <option value="slide-right" disabled>Geser kanan (belum tersedia untuk ekspor)</option>
+                    </select>
+                  </label>
+                  <p className="mt-2 text-xs text-[var(--muted)]">Fade in/out saat ini diterapkan ke klip video utama. Zoom, swirl, slide, serta animasi teks/overlay belum tersedia untuk ekspor.</p>
+                </AccordionSection>
+
+                <AccordionSection
+                  id="background"
+                  icon={<ImageIcon size={15} />}
+                  title="Latar belakang"
+                  summary={backgroundImageFile?.name ?? recipe.backgroundColor.toUpperCase()}
+                  isOpen={openSections.background}
+                  onToggle={() => toggleSection("background")}
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="flex items-center gap-3 text-sm">
+                      <span>Warna latar</span>
+                      <input
+                        type="color"
+                        value={recipe.backgroundColor}
+                        aria-label="Warna latar belakang"
+                        onChange={(event) => updateRecipe({ backgroundColor: event.target.value })}
+                        className="h-9 w-12 cursor-pointer rounded border border-[var(--border)] bg-transparent p-1"
+                      />
+                      <span className="font-mono text-xs text-[var(--muted)]">{recipe.backgroundColor.toUpperCase()}</span>
+                    </label>
+                    <input
+                      ref={backgroundFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      aria-label="Pilih gambar latar lokal"
+                      onChange={(event) => setBackgroundImageFile(event.target.files?.[0] ?? null)}
+                    />
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => backgroundFileInputRef.current?.click()}>
+                      Pilih gambar lokal
+                    </button>
+                    {backgroundImageFile && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setBackgroundImageFile(null);
+                          if (backgroundFileInputRef.current) backgroundFileInputRef.current.value = "";
+                        }}
+                      >
+                        Hapus gambar
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-2 text-xs text-[var(--muted)]">Gambar tetap di perangkat ini dan digunakan sebagai latar pada preview serta ekspor.</p>
                 </AccordionSection>
 
                 <AccordionSection
@@ -736,6 +841,25 @@ export default function VideoEditor() {
                       muted={!recipe.keepAudio}
                     />
                   </div>
+                </AccordionSection>
+
+                <AccordionSection
+                  id="playback"
+                  icon={<RotateCw size={15} />}
+                  title="Playback"
+                  summary={recipe.reverse ? "Mundur" : "Maju"}
+                  isOpen={openSections.playback}
+                  onToggle={() => toggleSection("playback")}
+                >
+                  <label className="flex cursor-pointer items-center gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={recipe.reverse}
+                      onChange={(event) => updateRecipe({ reverse: event.target.checked })}
+                    />
+                    <span>Putar klip secara terbalik</span>
+                  </label>
+                  <p className="mt-2 text-xs text-[var(--muted)]">Saat aktif, preview memakai tombol putar/jeda dan slider waktu khusus agar bisa dipause dan dicari mundur.</p>
                 </AccordionSection>
 
                 <AccordionSection
