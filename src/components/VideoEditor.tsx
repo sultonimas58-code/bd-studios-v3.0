@@ -32,6 +32,7 @@ import { useTimelineFrames } from "@/hooks/useTimelineFrames";
 
 import { cn, formatDuration } from "@/lib/utils";
 import {
+  ArrowLeft,
   Layers,
   Scissors,
   RotateCw,
@@ -62,8 +63,10 @@ import { useBatchExport } from "@/hooks/useBatchExport";
 import JoinClips from "./JoinClips";
 import { useJoinClips } from "@/hooks/useJoinClips";
 import { useAppHeader } from "./AppHeader";
+import EditorTimeline from "./EditorTimeline";
 import SubtitleControl from "./SubtitleControl";
 import EditorToolDock, { type EditorToolLabel, type PanelTarget } from "./EditorToolDock";
+import { useLanguage } from "./LanguageProvider";
 
 /**
  * Collapsible tool section. The panel animates open and closed through grid
@@ -252,6 +255,7 @@ function qualityLabel(crf: number) {
 }
 
 export default function VideoEditor() {
+  const { text } = useLanguage();
   const {
     file,
     backgroundImageFile,
@@ -355,6 +359,7 @@ export default function VideoEditor() {
     export: false,
   });
   const [activeTool, setActiveTool] = useState<EditorToolLabel | null>(null);
+  const [exportOptionsOpen, setExportOptionsOpen] = useState(false);
   // Overlay settings are part of the undoable edit and the saved project
   // (useVideoEditor), so they aren't persisted separately here.
 
@@ -384,6 +389,7 @@ export default function VideoEditor() {
     };
     const section = sectionForTool[label] ?? target;
     setActiveTool(nextTool);
+    setExportOptionsOpen(nextTool !== null && label === "Peningkat HD");
     setOpenSections((prev) => Object.fromEntries(
       Object.keys(prev).map((key) => [key, nextTool !== null && key === section])
     ) as typeof prev);
@@ -521,15 +527,31 @@ export default function VideoEditor() {
 
       <div
         data-mobile-home={!file ? "true" : "false"}
-        className={cn(
-          "mx-auto w-full max-w-[1080px] flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6",
-          // Reserve space on mobile so the fixed export bar never covers content.
-          file && "max-lg:pb-28"
-        )}
+        className="mx-auto w-full max-w-[1080px] flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
       >
-        <div className="mb-4 flex items-center justify-between">
-          <Link href="/" className="btn btn-ghost btn-sm">← Kembali ke Beranda</Link>
-          <h1 className="text-base font-semibold sm:text-lg">Ruang Kerja Editor</h1>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <Link href="/" className="btn btn-ghost btn-sm" aria-label={text("Kembali ke beranda", "Back to home")}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span className="hidden sm:inline">{text("Kembali", "Back")}</span>
+          </Link>
+          <h1 className="min-w-0 flex-1 text-center text-base font-semibold sm:text-lg">{text("Ruang Kerja", "Workspace")}</h1>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={!file}
+            aria-expanded={exportOptionsOpen}
+            aria-controls="editor-export-options"
+            onClick={() => {
+              const opening = !exportOptionsOpen;
+              setExportOptionsOpen(opening);
+              setActiveTool(null);
+              setOpenSections((prev) => Object.fromEntries(Object.keys(prev).map((key) => [key, false])) as typeof prev);
+              if (opening) window.setTimeout(() => document.getElementById("editor-export-options")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+            }}
+          >
+            <Download size={15} aria-hidden="true" />
+            {text("Ekspor", "Export")}
+          </button>
         </div>
 
         <div className="grid grid-cols-1 gap-5 lg:items-start lg:gap-5">
@@ -569,7 +591,15 @@ export default function VideoEditor() {
                       }
                     />
                   </div>
-
+                  <EditorTimeline
+                    file={file}
+                    duration={duration}
+                    frames={timelineFrames}
+                    videoRef={videoRef}
+                    trimStart={recipe.trimStart}
+                    trimEnd={recipe.trimEnd}
+                    onSeek={seekTo}
+                  />
                 </>
               )}
             </section>
@@ -933,9 +963,10 @@ export default function VideoEditor() {
           {/* On desktop the panel is capped at the viewport height: settings
               scroll inside it and the summary + Export button stay pinned, so
               the primary action is always visible. */}
-          <aside
+          {file && exportOptionsOpen && <aside
+            id="editor-export-options"
             aria-labelledby="output-heading"
-            className="enter lg:sticky lg:top-[76px]"
+            className="enter"
             style={{ "--enter-delay": "200ms" } as React.CSSProperties}
           >
             <section
@@ -1079,11 +1110,8 @@ export default function VideoEditor() {
                   onClick={handleExport}
                   disabled={exportDisabled}
                   title={!file ? "Open a video to enable export" : `Export (${exportShortcut})`}
-                  // Hidden on mobile — replaced by the fixed bottom bar below.
-                  // After a successful export, Download is the primary action,
-                  // so this steps down to secondary.
                   className={cn(
-                    "btn btn-lg hidden w-full lg:inline-flex",
+                    "btn btn-lg w-full",
                     status === "done" ? "btn-secondary" : "btn-primary"
                   )}
                 >
@@ -1105,35 +1133,10 @@ export default function VideoEditor() {
                 </div>
               </div>
             </section>
-          </aside>
+          </aside>}
         </div>
       </div>
 
-      {/* Mobile-only export bar — keeps Export reachable without scrolling to the sidebar. */}
-      {file && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--bg)] px-4 py-3 [padding-bottom:calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:hidden">
-          {/* Same gutters as the page, so on tablets the bar lines up with the content above. */}
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1 text-xs">
-              <p className="truncate font-medium">
-                {output.summary.format} · {output.summary.resolution}
-              </p>
-              <p className="truncate text-[var(--muted)]">
-                {isAudioFormat(recipe.format) ? output.summary.quality : `${qualityLabel(recipe.quality)} quality`}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={isProcessing}
-              className="btn btn-primary btn-lg shrink-0"
-            >
-              <Download size={16} aria-hidden="true" />
-              {isProcessing ? "Exporting…" : "Export"}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

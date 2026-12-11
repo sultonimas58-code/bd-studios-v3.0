@@ -5,7 +5,7 @@ import { ArrowLeft, Globe2, Moon, ShieldCheck, Sun, WandSparkles } from "lucide-
 import { useLanguage } from "@/components/LanguageProvider";
 import { useTheme } from "@/components/ThemeProvider";
 
-const APP_VERSION = "3.3.0";
+const APP_VERSION = "3.4";
 
 export default function SettingsPageContent() {
   const { language, setLanguage } = useLanguage();
