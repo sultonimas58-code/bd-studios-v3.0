@@ -60,12 +60,20 @@ Every host sends the same set (`netlify.toml`, `public/_headers` and
 ## Vercel (recommended for this repository)
 
 `vercel.json` sets the install command (`npm ci`), build command (`npm run
-build`), output directory (`out`) and required response headers.
+build`) and required response headers. It intentionally does not set
+`outputDirectory`: with `output: "export"`, Next.js creates `out/` and Vercel
+should detect the static export automatically.
 
 1. Import the private GitHub repository into the intended Vercel project.
 2. Keep the Next.js framework preset and use Node.js 22.x.
-3. Verify the install command, build command, and output directory match `vercel.json`.
+3. Use `npm ci` and `npm run build`; clear any Output Directory override in the Vercel dashboard and leave it at the framework default.
 4. Configure optional telemetry variables only if telemetry is desired; leave them unset to disable it.
+
+If a deployment ends with `NEXT_NO_ROUTES_MANIFEST` and points to
+`/out/routes-manifest.json`, remove the Output Directory override from both
+Project Settings and `vercel.json`. Vercel's Next.js guidance says not to
+override this setting for static exports, even though the generated files are
+in `out/`.
 
 Optional environment variables (Site settings → Environment variables):
 
@@ -112,7 +120,7 @@ never reloads by itself.
 | Host | Headers | Notes |
 |---|---|---|
 | Cloudflare Pages | Already handled: `public/_headers` is copied to `out/_headers`, which Cloudflare Pages reads too | Build: `bun run build`, output: `out` |
-| Vercel | `vercel.json` in the repository sets the same headers | Framework preset Next.js, build `npm run build`, output `out` |
+| Vercel | `vercel.json` in the repository sets the same headers | Framework preset Next.js, build `npm run build`; do not override Output Directory |
 | GitHub Pages | **Not possible**: GitHub Pages can't send custom headers | Works, single-threaded only |
 | Any static server | Configure COOP/COEP on the server | `scripts/serve-isolated.mjs` is a small example used by the tests |
 

@@ -12,6 +12,7 @@ const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
 
 const vercel = JSON.parse(read("vercel.json")) as {
   routes?: unknown;
+  outputDirectory?: string;
   headers: { source: string; headers: { key: string; value: string }[] }[];
 };
 const catchAll = vercel.headers.find((h) => h.source === "/(.*)");
@@ -41,6 +42,10 @@ function parseHeaderFile(text: string): Record<string, string> {
 describe("vercel.json", () => {
   it("has no legacy `routes` block (it stops `headers` reaching static files)", () => {
     expect(vercel.routes).toBeUndefined();
+  });
+
+  it("lets Vercel auto-detect the Next.js static export output directory", () => {
+    expect(vercel.outputDirectory).toBeUndefined();
   });
 
   it("sends the cross-origin isolation and security headers on every path", () => {
