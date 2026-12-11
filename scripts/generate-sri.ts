@@ -1,15 +1,16 @@
-import { createHash } from "crypto";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
-const urls = [
-    "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js",
-    "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm",
-    "https://cdn.jsdelivr.net/npm/@ffmpeg/core-mt@0.12.10/dist/umd/ffmpeg-core.js",
-    "https://cdn.jsdelivr.net/npm/@ffmpeg/core-mt@0.12.10/dist/umd/ffmpeg-core.wasm",
-  ];
+const files = [
+  ["/ffmpeg/core-0.12.10/ffmpeg-core.js", "public/ffmpeg/core-0.12.10/ffmpeg-core.js"],
+  ["/ffmpeg/core-0.12.10/ffmpeg-core.wasm", "public/ffmpeg/core-0.12.10/ffmpeg-core.wasm"],
+  ["/ffmpeg/core-mt-0.12.10/ffmpeg-core.js", "public/ffmpeg/core-mt-0.12.10/ffmpeg-core.js"],
+  ["/ffmpeg/core-mt-0.12.10/ffmpeg-core.wasm", "public/ffmpeg/core-mt-0.12.10/ffmpeg-core.wasm"],
+  ["/ffmpeg/core-mt-0.12.10/ffmpeg-core.worker.js", "public/ffmpeg/core-mt-0.12.10/ffmpeg-core.worker.js"],
+] as const;
 
-for (const url of urls) {
-  const res = await fetch(url);
-  const buf = await res.arrayBuffer();
-  const hash = createHash("sha384").update(Buffer.from(buf)).digest("base64");
+for (const [url, file] of files) {
+  const hash = createHash("sha384").update(readFileSync(resolve(process.cwd(), file))).digest("base64");
   console.log(`"${url}": "sha384-${hash}"`);
 }

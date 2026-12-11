@@ -39,9 +39,8 @@
 # still works, but every export runs single-threaded and is markedly slower —
 # a silent performance regression, not a visible error.
 #
-# COEP require-corp does not break FFmpeg core loading: the worker fetches the
-# core from cdn.jsdelivr.net using an explicit CORS `fetch()`, which jsdelivr
-# serves with permissive CORS headers.
+# FFmpeg core files are shipped from this site's own /ffmpeg/ directory and
+# inherit the same-origin security headers.
 # ─────────────────────────────────────────────────────────────────────────────
 
 [[headers]]
@@ -65,6 +64,12 @@
 # set this before: a deploy without the plugin served them with max-age=0.
 [[headers]]
   for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Versioned FFmpeg files are content-stable for their versioned path.
+[[headers]]
+  for = "/ffmpeg/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 

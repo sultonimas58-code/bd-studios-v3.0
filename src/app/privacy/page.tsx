@@ -163,14 +163,12 @@ export default function PrivacyPage() {
                 4. Third-Party Dependencies
               </h2>
               <p className="text-[var(--muted)]">
-                BD Cut Studio uses FFmpeg.wasm to perform local media processing
-                within the browser. This library runs entirely on your device
-                and does not send data externally.
-              </p>
-              <p className="text-[var(--muted)] mt-4">
-                Any additional dependencies (such as CDNs for initial asset
-                delivery) are used solely for application loading and do not
-                receive user media or personal data.
+                FFmpeg.wasm, ONNX Runtime, AI models, fonts, and application
+                imagery are bundled with BD Cut Studio and served from this
+                site&apos;s own origin. Media processing runs on your device;
+                the bundled engine and model assets do not receive user files.
+                Optional anonymous telemetry is described above and does not
+                include media.
               </p>
 
               <h2 className="text-2xl font-semibold mt-12 mb-6 text-[var(--text)]">

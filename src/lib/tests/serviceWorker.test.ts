@@ -84,7 +84,7 @@ describe("service worker routing (public/sw.js)", () => {
 
   it("keeps every engine file the page loads, in either mode", () => {
     for (const url of [...engineFileUrls(true), ...engineFileUrls(false)]) {
-      expect(sw.route(new URL(url), get())).toBe("engine");
+      expect(sw.route(new URL(url, "https://reframe.test"), get())).toBe("engine");
     }
     expect(sw.route(new URL("https://reframe.test/models/realesr-general-x4v3.onnx"), get())).toBe("engine");
   });
@@ -112,7 +112,7 @@ describe("service worker routing (public/sw.js)", () => {
   it("does nothing for the app itself before a build has written the list", () => {
     const dev = loadWorker(null);
     expect(dev.route(new URL("https://reframe.test/"), get("navigate"))).toBe("network");
-    expect(dev.route(new URL(engineFileUrls(false)[1]!), get())).toBe("engine");
+    expect(dev.route(new URL(engineFileUrls(false)[1]!, "https://reframe.test"), get())).toBe("engine");
     expect(dev.route(new URL("https://reframe.test/models/realesr-general-x4v3.onnx"), get())).toBe("engine");
   });
 });

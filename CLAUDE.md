@@ -41,7 +41,7 @@ When a PR conflicts with `main`, explain the conflict in a comment so that the a
 3. **Conflict resolution rules — recommend these, in order:**
 
    - **`src/app/page.tsx`** — Always keep the `main` version exactly. This file has a known stable structure; contributor changes that add a `<main>` wrapper or duplicate JSX must be discarded in favour of main.
-   - **`bun.lock` / `package-lock.json`** — Keep `bun.lock` from `main`. Delete any `package-lock.json` the PR introduced.
+   - **`package-lock.json`** — Keep the canonical lockfile from `main`, updating it consistently with `package.json` when dependencies change; preserve the Vercel `npm ci` build configuration.
    - **`src/app/layout.tsx` metadata** — Keep all fields from `main`; merge in any *new* fields from the PR branch (e.g. new `openGraph` keys). If the PR duplicates an existing field, keep the `main` version of that field.
    - **CSS variables in `src/app/globals.css`** — Keep `main`'s variable names (`--bg`, `--surface`, `--border`, `--text`, `--muted`). Discard any renames from the PR branch.
    - **`.github/workflows/`** — Keep `main` versions of all workflow files. Only accept new workflow files from the PR if they don't conflict.
@@ -52,7 +52,7 @@ When a PR conflicts with `main`, explain the conflict in a comment so that the a
    > Hey @username! This PR has merge conflicts with `main`. Here's how to resolve them:
    >
    > - **`src/app/page.tsx`**: keep the `main` version (this file has a fixed structure)
-   > - **`bun.lock`**: take `main`'s version and delete `package-lock.json`
+   > - **`package-lock.json`**: keep the canonical lockfile and synchronize it with any `package.json` dependency changes
    > - _(list each file and the recommended decision)_
    >
    > Run `git merge origin/main` on your branch, resolve these, and push. A maintainer will review it afterwards.
@@ -145,11 +145,11 @@ When a new discussion is created or a comment is posted on an open issue:
 
 ### Project Overview
 
-Reframe is a **static Next.js 15 SPA** (`output: "export"`) — no server runtime. All video processing runs client-side via FFmpeg.wasm.
+BD Studios v3.0 is a **static Next.js 16 SPA** (`output: "export"`) — no server runtime. All video processing runs client-side via FFmpeg.wasm.
 
 ### Critical Rules
 
-- **Lockfile**: This project uses `bun.lock`. Never commit `package-lock.json` or `yarn.lock`. Reject any PR that adds a wrong lockfile.
+- **Lockfile**: `package-lock.json` is the canonical lockfile for Vercel's `npm ci` build and must stay synchronized with `package.json`. Do not add a competing lockfile unless the project build configuration is deliberately changed.
 - **Static export**: `output: "export"` is set in `next.config.ts`. This means:
   - `not-found.tsx` is incompatible — reject PRs adding it
   - `headers()` in `next.config.ts` is silently ignored — headers (including COOP/COEP) go in `netlify.toml` and `public/_headers`

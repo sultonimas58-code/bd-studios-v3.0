@@ -19,6 +19,7 @@ export default defineConfig([
     ignores: [
       ".next/**",
       "out/**",
+      "public/ffmpeg/**",
       "storybook-static/**",
       "coverage/**",
       "android/app/build/**",

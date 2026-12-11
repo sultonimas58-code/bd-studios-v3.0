@@ -15,12 +15,13 @@ describe("deploy check rules", () => {
   const ok = (kind: string, headers: Record<string, string>, status = 200, location?: string) =>
     rules.checkResponse({ kind, url: "u", status, headers, expected, location });
 
-  it("passes a correct page, asset, font, worker and 404", () => {
+  it("passes a correct page, asset, font, worker, local WASM and 404", () => {
     expect(ok("document", { ...security, "content-type": "text/html; charset=utf-8", "cache-control": "public,max-age=0,must-revalidate" }).result).toBe("pass");
     const immutable = { ...security, "cache-control": "public,max-age=31536000,immutable" };
     expect(ok("script", { ...immutable, "content-type": "application/javascript" }).result).toBe("pass");
     expect(ok("worker", { ...immutable, "content-type": "text/javascript" }).result).toBe("pass");
     expect(ok("font", { ...immutable, "content-type": "font/woff2" }).result).toBe("pass");
+    expect(ok("wasm", { ...immutable, "content-type": "application/wasm" }).result).toBe("pass");
     expect(ok("notFound", { ...security, "content-type": "text/html" }, 404).result).toBe("pass");
   });
 
@@ -44,8 +45,8 @@ describe("deploy check rules", () => {
     expect(ok("redirect", {}, 301, "/").result).toBe("fail");
   });
 
-  it("requires CORS on the cross-origin WASM, not the site's own headers", () => {
-    expect(ok("wasm", { "content-type": "application/wasm", "access-control-allow-origin": "*" }).result).toBe("pass");
+  it("requires same-origin security headers and immutable caching on WASM", () => {
+    expect(ok("wasm", { ...security, "content-type": "application/wasm", "cache-control": "public,max-age=31536000,immutable" }).result).toBe("pass");
     expect(ok("wasm", { "content-type": "application/wasm" }).result).toBe("fail");
   });
 
@@ -72,9 +73,9 @@ describe("deploy check rules", () => {
       "/_next/static/chunks/27.dde50262d37ca159.js",
       "/_next/static/chunks/554.0a02c043a2ac5e2e.js",
     ]);
-    expect(rules.wasmUrlFromWorker(`"https://cdn.jsdelivr.net/npm/@ffmpeg/core-mt@0.12.10/dist/umd"`)).toBe(
-      "https://cdn.jsdelivr.net/npm/@ffmpeg/core-mt@0.12.10/dist/umd/ffmpeg-core.wasm"
-    );
+    const workerChunk = `fetch("/ffmpeg/core-mt-0.12.10/ffmpeg-core.js")`;
+    expect(rules.isWorkerChunk(workerChunk)).toBe(true);
+    expect(rules.wasmUrlFromWorker(workerChunk)).toBe("/ffmpeg/core-mt-0.12.10/ffmpeg-core.wasm");
   });
 });
 
@@ -88,8 +89,9 @@ const PAGE = `<html><head><meta name="reframe-build" content="abc1234def"/><link
 const FILES: Record<string, [string, string]> = {
   "/": [PAGE, "text/html; charset=utf-8"],
   "/_next/static/chunks/webpack-1.js": [`var m={27:"0000000000000001"};`, "application/javascript"],
-  "/_next/static/chunks/27.0000000000000001.js": [`fetch("https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd")`, "application/javascript"],
+  "/_next/static/chunks/27.0000000000000001.js": [`fetch("/ffmpeg/core-mt-0.12.10/ffmpeg-core.js")`, "application/javascript"],
   "/_next/static/media/f.woff2": ["wOF2", "font/woff2"],
+  "/ffmpeg/core-mt-0.12.10/ffmpeg-core.wasm": ["\u0000asm", "application/wasm"],
   "/privacy": ["<html></html>", "text/html"],
 };
 
@@ -103,7 +105,7 @@ beforeAll(async () => {
     const file = FILES[p];
     if (!file) return void res.writeHead(404, { ...h, "Content-Type": "text/html" }).end("nf");
     h["Content-Type"] = file[1];
-    h["Cache-Control"] = p.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate";
+    h["Cache-Control"] = p.startsWith("/_next/static/") || p.startsWith("/ffmpeg/") ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate";
     res.writeHead(200, h).end(file[0]);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -125,7 +127,7 @@ describe("check-deploy.mjs against HTTP responses", () => {
     const { code, out } = await cli(origin, "--expect-commit", "abc1234", "--json");
     const report = JSON.parse(out);
     expect(code).toBe(0);
-    expect(report.checks.map((c: { kind: string }) => c.kind)).toEqual(["document", "script", "font", "worker", "redirect", "notFound"]);
+    expect(report.checks.map((c: { kind: string }) => c.kind)).toEqual(["document", "script", "font", "worker", "wasm", "redirect", "notFound"]);
   });
 
   it("fails on a missing header", async () => {

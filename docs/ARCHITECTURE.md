@@ -19,7 +19,7 @@ This document provides detailed technical information about Reframe's architectu
 
 1. **Load Video** → User selects a file → App detects resolution and duration
 2. **Build Recipe** → User adjusts presets, framing, trim, speed → Creates `EditRecipe`
-3. **Export** → Click Export → FFmpeg WASM loads from CDN (~30 MB, cached after first use) → Filtergraph runs locally → File downloads
+3. **Export** → Click Export → FFmpeg WASM loads from the repo's same-origin files (~62.2 MiB total, cached after first use) → Filtergraph runs locally → File downloads
 4. **Done** → Your edited video is ready. Nothing was uploaded anywhere.
 
 ---
@@ -33,7 +33,7 @@ graph TD
     B --> D["useVideoEditor Hook · State Management"]
     C --> D
     D --> E["ffmpeg.ts · Lazy-loads WASM, builds filter chains"]
-    E --> F["FFmpeg.wasm · Single-threaded core via CDN · ~30MB"]
+    E --> F["FFmpeg.wasm · Single- or multi-threaded core, bundled locally"]
     F --> G["Video Pipeline: trim → rotate → scale/crop → speed"]
     G --> I["Output: MP4 or WebM · Blob URL → Download"]
 ```
@@ -57,12 +57,12 @@ graph TD
 
 | Layer                | Tech                                   |
 | -------------------- | -------------------------------------- |
-| **Framework**        | Next.js 15 (App Router, static export) |
+| **Framework**        | Next.js 16 (App Router, static export) |
 | **Language**         | TypeScript 5                           |
 | **Styling**          | Tailwind CSS v3                        |
 | **Icons**            | Lucide React                           |
 | **Animations**       | Lottie Web                             |
-| **Video Processing** | FFmpeg.wasm (single-threaded)          |
+| **Video Processing** | FFmpeg.wasm 0.12.10 (single + multi-threaded) |
 | **Fonts**            | Bebas Neue · Syne · DM Sans            |
 
 ---
@@ -97,14 +97,14 @@ Reframe uses FFmpeg.wasm to process videos entirely in the browser. The processi
 
 - **Zero backend** — Entire app is static HTML/CSS/JS
 - **Fast deployment** — Can be hosted on any static file server
-- **Could work offline** — There is no service worker yet, so Reframe needs a connection to load. Offline support (a PWA that keeps the page cross-origin isolated) is planned
+- **Offline support** — The service worker caches the app shell, local AI models and the selected FFmpeg core while preserving the required cross-origin isolation headers
 - **SEO-friendly** — Static pages are easily crawlable
 
-### Why Single-threaded FFmpeg?
+### Why Both FFmpeg Modes?
 
-- **Broader compatibility** — Multi-threaded WASM requires SharedArrayBuffer, which has strict CORS requirements
-- **Simpler deployment** — No need for special HTTP headers (COOP/COEP)
-- **Good enough performance** — For typical video editing tasks, single-threaded performance is acceptable
+- **Broad compatibility** — The single-threaded core works without `SharedArrayBuffer`
+- **Faster exports** — When the host sends COOP/COEP headers, the multi-threaded core uses `SharedArrayBuffer`
+- **Same-origin files** — Both cores and their worker are served from this repository's `/ffmpeg/` directory; no runtime CDN fetch is required
 
 ### State Management
 
@@ -174,7 +174,7 @@ Typical processing times:
 ### Optimization Strategies
 
 - **Lazy loading** — FFmpeg.wasm is only loaded when user clicks Export
-- **CDN caching** — FFmpeg core files are cached by the browser after first load
+- **Local immutable caching** — Versioned FFmpeg files are served with long-lived cache headers and cached by the service worker after first load
 - **Efficient filters** — Filter chains are optimized to minimize processing steps
 - **Quality presets** — CRF slider allows users to balance quality vs. processing time
 
@@ -188,7 +188,7 @@ Potential improvements for future versions:
 2. **Web Workers** — Offload processing to background thread to keep UI responsive
 3. **Streaming processing** — Process video in chunks to reduce memory usage
 4. **GPU acceleration** — Use WebGPU for faster video processing (when browser support improves)
-5. **Service Worker** — Enable full offline functionality with caching
+5. **Offline storage controls** — Let users manage cached engine and model downloads
 6. **IndexedDB storage** — Store processed videos locally for later download
 
 ---

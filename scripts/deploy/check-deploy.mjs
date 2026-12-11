@@ -1,8 +1,8 @@
 // Checks a deployed (or locally served) Reframe site with real HTTP requests:
 // security and cross-origin-isolation headers, MIME types and caching on the
 // HTML page, a hashed JS chunk, the preloaded font, the FFmpeg worker chunk
-// and a 404; the trailing-slash redirect; CORS on the jsDelivr WASM the
-// worker loads; and, with --expect-commit, that the build is the right one.
+// and a 404; the trailing-slash redirect; the locally bundled FFmpeg WASM;
+// and, with --expect-commit, that the build is the right one.
 // Rules live in lib/deployCheck.mjs.
 //
 // Usage: node scripts/deploy/check-deploy.mjs <url> [--expect-commit <sha>] [--json]
@@ -108,7 +108,7 @@ if (page.outcome.result !== RESULT.PROTECTED && page.outcome.result !== RESULT.U
     log("FAIL worker    FFmpeg worker chunk not found via the webpack runtime");
   } else {
     const wasm = wasmUrlFromWorker(workerJs);
-    if (wasm) await check("wasm", wasm, "HEAD");
+    if (wasm) await check("wasm", new URL(wasm, base).href, "HEAD");
   }
 
   await check("redirect", new URL("/privacy/", base).href);

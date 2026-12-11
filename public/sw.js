@@ -4,7 +4,7 @@
  *   scripts/build-sw-manifest.mjs writes into the built copy of this file.
  *   Pages are fetched from the network first (so a deploy shows at once) and
  *   from the cache when offline; other files come from the cache first.
- * - The video engine (FFmpeg core files on jsDelivr) and local AI models are
+ * - The video engine (locally bundled FFmpeg core files) and local AI models are
  *   kept in their own cache the first time they download, then served from it.
  * - A cached page keeps the headers it was served with, including the
  *   cross-origin isolation ones (COOP/COEP), so the multi-threaded engine
@@ -15,8 +15,9 @@
 const PRECACHE = null; // replaced at build time
 
 const APP_CACHE_PREFIX = "reframe-app-";
-const ENGINE_CACHE = "reframe-engine-v1";
-const ENGINE_URLS = ["https://cdn.jsdelivr.net/npm/@ffmpeg/core@", "https://cdn.jsdelivr.net/npm/@ffmpeg/core-mt@"];
+const ENGINE_CACHE_PREFIX = "reframe-engine-";
+const ENGINE_CACHE = "reframe-engine-v2";
+const ENGINE_PATH_PREFIXES = ["/ffmpeg/core-0.12.10/", "/ffmpeg/core-mt-0.12.10/"];
 const MODEL_URL_PREFIX = "/models/";
 /** How long a page request waits for the network before using the cache. */
 const PAGE_TIMEOUT_MS = 4000;
@@ -26,8 +27,7 @@ const appCache = PRECACHE ? `${APP_CACHE_PREFIX}${PRECACHE.version}` : null;
 /** What to do with a request: "engine", "page", "asset" or "network" (leave it alone). */
 function route(url, request) {
   if (request.method !== "GET") return "network";
-  if (url.origin === self.location.origin && url.pathname.startsWith(MODEL_URL_PREFIX)) return "engine";
-  if (ENGINE_URLS.some((prefix) => url.href.startsWith(prefix))) return "engine";
+  if (url.origin === self.location.origin && (url.pathname.startsWith(MODEL_URL_PREFIX) || ENGINE_PATH_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)))) return "engine";
   if (url.origin !== self.location.origin || !appCache) return "network";
   if (request.mode === "navigate") return "page";
   if (url.pathname === "/sw.js") return "network";
@@ -90,7 +90,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(APP_CACHE_PREFIX) && key !== appCache).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => (key.startsWith(APP_CACHE_PREFIX) && key !== appCache) || (key.startsWith(ENGINE_CACHE_PREFIX) && key !== ENGINE_CACHE)).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });

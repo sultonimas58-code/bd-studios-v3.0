@@ -66,7 +66,7 @@ createServer(async (req, res) => {
     res.end();
     return;
   }
-  headers["Cache-Control"] = path.startsWith("/_next/static/")
+  headers["Cache-Control"] = path.startsWith("/_next/static/") || path.startsWith("/ffmpeg/")
     ? "public, max-age=31536000, immutable"
     : "public, max-age=0, must-revalidate";
   const file = await resolveFile(req.url ?? "/");

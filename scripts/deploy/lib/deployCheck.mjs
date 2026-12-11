@@ -20,8 +20,7 @@ const REVALIDATE = (cache) => /max-age=0|no-cache/.test(cache);
 
 /**
  * What each kind of response must look like. `security` = carries the site's
- * security headers (everything served from our origin does; the CDN's WASM
- * and bare redirects don't need to).
+ * security headers (everything served from our origin does).
  */
 export const KINDS = {
   document: { status: [200], type: /^text\/html/i, cache: REVALIDATE, cacheLabel: "revalidated", security: true },
@@ -30,7 +29,7 @@ export const KINDS = {
   worker: { status: [200], type: /javascript/i, cache: IMMUTABLE, cacheLabel: "immutable", security: true },
   notFound: { status: [404], type: /^text\/html/i, security: true },
   redirect: { status: [200, 301, 302, 307, 308], security: false },
-  wasm: { status: [200], type: /^application\/wasm/i, security: false, cors: true },
+  wasm: { status: [200], type: /^application\/wasm/i, cache: IMMUTABLE, cacheLabel: "immutable", security: true },
 };
 
 const lower = (headers) =>
@@ -64,10 +63,6 @@ export function checkResponse({ kind, url, status, headers, expected, location }
   if (rule.type && !rule.type.test(type)) problems.push(`Content-Type: ${type || "(missing)"}`);
   const cache = get("cache-control") ?? "";
   if (rule.cache && !rule.cache(cache)) problems.push(`Cache-Control: ${cache || "(missing)"} (expected ${rule.cacheLabel})`);
-  if (rule.cors) {
-    const acao = get("access-control-allow-origin");
-    if (acao !== "*") problems.push(`Access-Control-Allow-Origin: ${acao ?? "(missing)"} (COEP needs CORS here)`);
-  }
   if (kind === "redirect" && status >= 300 && status < 400) {
     if (!location || !/\/privacy$/.test(location.split("?")[0])) problems.push(`redirects to ${location ?? "(nowhere)"}`);
     else notes.push(`${status} → ${location}`);
@@ -101,11 +96,11 @@ export function lazyChunksFromRuntime(runtimeJs) {
   return [...urls];
 }
 
-/** The FFmpeg worker chunk is the one that names the jsDelivr cores. */
-export const isWorkerChunk = (js) => js.includes("cdn.jsdelivr.net/npm/@ffmpeg/core");
+/** The FFmpeg worker chunk is the one that names our bundled core paths. */
+export const isWorkerChunk = (js) => /\/ffmpeg\/core(?:-mt)?-0\.12\.10/.test(js);
 
 export function wasmUrlFromWorker(js) {
-  const base = js.match(/https:\/\/cdn\.jsdelivr\.net\/npm\/@ffmpeg\/core-mt@[\d.]+\/dist\/umd/)?.[0];
+  const base = js.match(/\/ffmpeg\/core-mt-0\.12\.10/)?.[0];
   return base ? `${base}/ffmpeg-core.wasm` : null;
 }
 

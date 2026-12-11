@@ -19,16 +19,14 @@ import { frameRateFromLog } from "./joinClips";
 
 import { CORE_BASE_URL, MT_CORE_BASE_URL } from "./engineUrls";
 
-// Keys are full URLs so hashes for the non-MT and MT packages never collide.
-// Every engine file is integrity-checked, so a tampered CDN response fails to
-// load instead of running. Each hash was computed from the npm tarball (itself
-// verified against the registry's sha512 `dist.integrity`) and matched against
-// what jsDelivr serves (2026-10-22, docs/SECURITY-PIPELINE.md). When bumping
-// @ffmpeg/core*, recompute all of them the same way.
+// Keys are same-origin file paths so hashes for the non-MT and MT packages
+// never collide. Every bundled engine file is integrity-checked before use.
+// Hashes are computed from the exact local files by `scripts/generate-sri.ts`.
+// When bumping @ffmpeg/core*, recompute all of them.
 export const SRI_HASHES: Record<string, string> = {
-  [`${CORE_BASE_URL}/ffmpeg-core.js`]:          "sha384-sKfkiFtvUk+vexk+0EUhEh366190/4WpgUAsUvaxEfyg7+E1Zt5Y5hrsU808g8Q9",
+  [`${CORE_BASE_URL}/ffmpeg-core.js`]:          "sha384-0XZxiD5Jq8c1UCS4pj+sQC5h2yYGhVoI7fdcyBujEPaNChA8UH3CpRYiwWkeeuNx",
   [`${CORE_BASE_URL}/ffmpeg-core.wasm`]:        "sha384-U1VDhkPYrM3wTCT4/vjSpSsKqG/UjljYrYCI4hBSJ02svbCkxuCi6U6u/peg5vpW",
-  [`${MT_CORE_BASE_URL}/ffmpeg-core.js`]:       "sha384-91GpZ3Ow5AIa5wmICIKrQaOAmJPc0sPFNaeuZKtD1Dx7Xr/F8kfGZHM++VOj308v",
+  [`${MT_CORE_BASE_URL}/ffmpeg-core.js`]:       "sha384-uZG+g/EGIUr4bVWA2hubpLmG2NqJqFs6Zgy1+xWdLY2+jjnTaFXABxAITQqCOUjE",
   [`${MT_CORE_BASE_URL}/ffmpeg-core.wasm`]:     "sha384-IXnr5PE2UFcQ5DvI5LyubPqmMF46EkyIMlbdn4CNQR1iQ8/2irEkyhDFnVDxv4f/",
   [`${MT_CORE_BASE_URL}/ffmpeg-core.worker.js`]: "sha384-h19AXK35916sCbdJrzAeYw2kl/zEt4B6PTy94TTPup7kgO7r/7mwb43Orcu+xTW1",
 };
@@ -156,7 +154,7 @@ async function fetchWithIntegrity(url: string, mimeType: string): Promise<string
   // Never fetch an engine file unverified.
   if (!integrity) throw new Error(`No integrity hash for engine file: ${url}`);
 
-  const response = await fetch(url, { integrity, credentials: "omit" });
+  const response = await fetch(new URL(url, self.location.origin), { integrity, credentials: "omit" });
   if (!response.ok) throw new Error(`Failed to fetch engine file (HTTP ${response.status})`);
   const blob = new Blob([await response.arrayBuffer()], { type: mimeType });
   return URL.createObjectURL(blob);

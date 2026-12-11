@@ -52,7 +52,7 @@ describe("vercel.json", () => {
     expect(vercelHeaders["Strict-Transport-Security"]).toBeUndefined();
   });
 
-  it("has a CSP with no fetch directives, so it can't block the FFmpeg CDN or the RUM intake", () => {
+  it("has a CSP with no fetch directives, so it can't block same-origin assets or optional RUM", () => {
     const directives = (vercelHeaders["Content-Security-Policy"] ?? "").split(";").map((d) => d.trim().split(/\s+/)[0]);
     expect(directives).toEqual(["base-uri", "object-src", "frame-ancestors", "form-action"]);
   });
@@ -63,6 +63,13 @@ describe("vercel.json", () => {
   ])("%s marks hashed build assets immutable", (file, rule) => {
     expect(read(file)).toMatch(rule);
   });
+
+  it("marks locally bundled FFmpeg assets immutable on every configured host", () => {
+    const ffmpegRule = vercel.headers.find((h) => h.source === "/ffmpeg/(.*)");
+    expect(ffmpegRule?.headers).toContainEqual({ key: "Cache-Control", value: "public, max-age=31536000, immutable" });
+    expect(read("netlify.toml")).toMatch(/for = "\/ffmpeg\/\*"\s+\[headers\.values\]\s+Cache-Control = "public, max-age=31536000, immutable"/);
+    expect(read("public/_headers")).toMatch(/\/ffmpeg\/\*\s+Cache-Control: public, max-age=31536000, immutable/);
+  });
 });
 
 describe("other hosts stay in sync", () => {
@@ -72,16 +79,13 @@ describe("other hosts stay in sync", () => {
 });
 
 describe("cross-origin isolation compatibility", () => {
-  it("the worker fetches the FFmpeg cores with CORS from a CDN that allows it", () => {
+  it("the worker fetches locally bundled FFmpeg cores over the same origin", () => {
     const worker = read("src/lib/ffmpeg.worker.ts");
-    // Under COEP require-corp, cross-origin loads need CORS (or CORP).
-    // fetch() defaults to mode "cors"; jsdelivr answers with
-    // Access-Control-Allow-Origin: *. The cores are then used as blob: URLs,
-    // which are same-origin. The URLs live in engineUrls.ts.
     const urls = read("src/lib/engineUrls.ts");
     expect(worker).toContain('from "./engineUrls"');
-    expect(urls).toContain("https://cdn.jsdelivr.net/npm/@ffmpeg/core@");
-    expect(urls).toContain("https://cdn.jsdelivr.net/npm/@ffmpeg/core-mt@");
+    expect(urls).toContain('"/ffmpeg/core-0.12.10"');
+    expect(urls).toContain('"/ffmpeg/core-mt-0.12.10"');
+    expect(urls).not.toMatch(/https?:\/\//);
     expect(worker).not.toMatch(/mode:\s*["']no-cors["']/);
   });
 

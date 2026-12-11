@@ -45,6 +45,12 @@ npm run build
 `vercel.json` menetapkan perintah install `npm ci`, build `npm run build`, dan output `out/`. `next.config.ts` memakai Next.js static export; pemrosesan media lokal tidak memerlukan server, database, login, atau secret environment variable.
 Skrip build juga menyalin asset ONNX Runtime Web yang dipin ke `public/` dan menyiapkan manifest service worker di output statis.
 
+## Aset runtime lokal
+
+Core FFmpeg.wasm single-thread dan multi-thread versi 0.12.10, worker, serta berkas WASM tersedia di `public/ffmpeg/`. Ekspor tidak mengunduh core FFmpeg dari CDN. Seluruh isi `public/ffmpeg/` berukuran sekitar 62,2 MiB (65,2 MB desimal); hosting perlu menyediakan ruang dan bandwidth yang memadai. AI model ONNX, runtime WASM, font, dan logo juga disajikan dari aset repo.
+
+Core FFmpeg menggunakan lisensi GPL-2.0-or-later. Teks lisensi lengkap ada di `public/ffmpeg/LICENSE-GPL-2.0-or-later.txt`, dan catatan atribusi serta dependency tersedia di `docs/THIRD_PARTY_NOTICES.md`.
+
 ## Fitur fondasi BD Cut 2
 
 Editor mencakup pemrosesan FFmpeg.wasm lokal, trim, gabung klip, crop/framing, ukuran dan format output, rotasi, penyesuaian gambar, teks dan overlay, musik/audio, kecepatan, preset ekspor, batch export, undo/redo, serta jalur Real-ESRGAN ONNX yang dipilih saat ekspor. Ketersediaan format dan performa bergantung pada dukungan codec, memori, dan kemampuan perangkat.
@@ -54,4 +60,4 @@ Hasil render disediakan untuk diunduh langsung. Media dan project tidak disimpan
 
 ## Lisensi dan atribusi
 
-Lisensi proyek dan atribusi dependency/fondasi tercantum pada `LICENSE` dan dokumentasi upstream yang dipertahankan. Model ONNX mempunyai lisensi tersendiri; lihat `docs/AI_ENGINE.md` sebelum mendistribusikan ulang model atau mengubah penggunaan komersialnya.
+Lisensi proyek tercantum pada `LICENSE`; lisensi komponen pihak ketiga ada di `docs/THIRD_PARTY_NOTICES.md`. Model ONNX mempunyai lisensi tersendiri; lihat `docs/AI_ENGINE.md` sebelum mendistribusikan ulang model atau mengubah penggunaan komersialnya.

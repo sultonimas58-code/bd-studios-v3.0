@@ -27,7 +27,16 @@ const cormorantItalic = localFont({
   variable: "--font-cormorant-italic",
 });
 
+const configuredSiteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  (process.env.VERCEL_ENV === "production"
+    ? process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+    : process.env.VERCEL_URL) ||
+  "http://localhost:3000";
+const metadataBase = new URL(/^https?:\/\//i.test(configuredSiteUrl) ? configuredSiteUrl : `https://${configuredSiteUrl}`);
+
 export const metadata: Metadata = {
+  metadataBase,
   title: "BD Cut 3 — Video Editor",
   description: "Editor video BD Cut 3: susun, edit, jernihkan, dan ekspor media langsung di perangkat.",
   keywords: ["BD Cut 3", "video editor", "editor video lokal", "BD Studios Blitar"],
@@ -36,14 +45,15 @@ export const metadata: Metadata = {
     title: "BD Cut 3 — Video Editor",
     description: "Editor video lokal BD Studios Blitar. File diproses di perangkat dan tidak disimpan di server.",
     type: "website",
-    images: ["https://files.manuscdn.com/user_upload_by_module/session_file/310519663854195907/WDQOZwGQLHQKtutS.webp"],
+    images: ["/brand/bd-studios-logo.png"],
   },
   twitter: {
     card: "summary_large_image",
     title: "BD Cut 3 — Video Editor",
     description: "Editor video lokal BD Studios Blitar.",
-    images: ["https://files.manuscdn.com/user_upload_by_module/session_file/310519663854195907/WDQOZwGQLHQKtutS.webp"],
+    images: ["/brand/bd-studios-logo.png"],
   },
+  other: { "reframe-build": process.env.NEXT_PUBLIC_RELEASE ?? "dev" },
   icons: {
     icon: [{ url: "/icons/bd-cut3-192.png", type: "image/png" }],
     shortcut: "/icons/bd-cut3-192.png",
@@ -61,7 +71,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             __html: `(function(){try{var d=document.documentElement;var theme=localStorage.getItem('theme');if(theme==='light'){d.classList.remove('dark')}else{d.classList.add('dark')}var contrast=localStorage.getItem('contrast');if(contrast==='more'){d.dataset.theme='high-contrast'}var until=Number(localStorage.getItem('reframe_privacy_banner_dismissed_until'));if(until&&Date.now()<until){d.setAttribute('data-privacy-dismissed','')}}catch(e){}})();`,
           }}
         />
-        <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
       </head>
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased">
         <DatadogInit />

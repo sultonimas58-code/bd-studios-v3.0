@@ -138,7 +138,7 @@ describe("ffmpeg.worker", () => {
     expect(posted.find((m) => m.type === "ready")).toMatchObject({ mode: "multi" });
     expect(ffmpeg().config.coreURL).toBeDefined();
     expect(ffmpeg().config.workerURL).toBeDefined();
-    expect(vi.mocked(fetch).mock.calls[0]![0]).toContain("@ffmpeg/core-mt@");
+    expect(String(vi.mocked(fetch).mock.calls[0]![0])).toContain("/ffmpeg/core-mt-0.12.10/ffmpeg-core.js");
     // Every engine file, including the pthread worker script, is fetched
     // with a Subresource Integrity hash.
     expect(vi.mocked(fetch).mock.calls.map(([url, init]) => [String(url).split("/").pop(), Boolean((init as RequestInit)?.integrity)])).toEqual([
@@ -163,7 +163,7 @@ describe("ffmpeg.worker", () => {
     await waitFor("ready");
     expect(posted.find((m) => m.type === "ready")).toMatchObject({ mode: "single" });
     expect(ffmpeg().config.workerURL).toBeUndefined();
-    expect(vi.mocked(fetch).mock.calls[0]![0]).toContain("@ffmpeg/core@");
+    expect(String(vi.mocked(fetch).mock.calls[0]![0])).toContain("/ffmpeg/core-0.12.10/ffmpeg-core.js");
     expect(vi.mocked(fetch).mock.calls.every(([, init]) => Boolean((init as RequestInit)?.integrity))).toBe(true);
 
     send(exportRequest());

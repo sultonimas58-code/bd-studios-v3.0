@@ -28,6 +28,10 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Versioned FFmpeg engine assets are stable for their versioned path.
+/ffmpeg/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # The service worker must always be re-checked (see netlify.toml).
 /sw.js
   Cache-Control: no-cache

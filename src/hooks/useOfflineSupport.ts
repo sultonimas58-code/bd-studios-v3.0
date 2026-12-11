@@ -5,7 +5,7 @@ import { trackFeature } from "@/lib/featureTelemetry";
 import { engineFileUrls } from "@/lib/engineUrls";
 
 /** Must match ENGINE_CACHE in public/sw.js. */
-const ENGINE_CACHE = "reframe-engine-v1";
+const ENGINE_CACHE = "reframe-engine-v2";
 const REPORTED_KEY = "reframe:offline-ready-reported";
 
 export type OfflineState =
@@ -23,7 +23,7 @@ async function engineCached(): Promise<boolean> {
   try {
     const cache = await caches.open(ENGINE_CACHE);
     const cached = new Set((await cache.keys()).map((request) => request.url));
-    return engineFileUrls(self.crossOriginIsolated === true).every((url) => cached.has(url));
+    return engineFileUrls(self.crossOriginIsolated === true).every((url) => cached.has(new URL(url, self.location.origin).href));
   } catch {
     return false;
   }
