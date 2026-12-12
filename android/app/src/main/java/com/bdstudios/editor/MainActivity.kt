@@ -46,7 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bdstudios.editor.ui.EditorScreen
+import com.bdstudios.editor.ui.WebEditorScreen
 
 private enum class AppPage { HOME, SETTINGS, EDITOR }
 
@@ -120,12 +120,9 @@ private fun BDStudiosApp() {
                     onDarkMode = { darkMode = it },
                     onBack = { page = AppPage.HOME.name }
                 )
-                AppPage.EDITOR -> EditorScreen(
+                AppPage.EDITOR -> WebEditorScreen(
                     isDark = isDark,
                     isEnglish = language == "English",
-                    card = card,
-                    foreground = foreground,
-                    muted = muted,
                     onBack = { page = AppPage.HOME.name }
                 )
             }
@@ -165,7 +162,7 @@ private fun HomeScreen(
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text("BD Studios", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("v3.4.1", color = if (isDark) AccentBlue else Color(0xFF006F91), fontSize = 12.sp)
+                    Text("v3.4.2", color = if (isDark) AccentBlue else Color(0xFF006F91), fontSize = 12.sp)
                 }
             }
             Button(
@@ -236,18 +233,18 @@ private fun SettingsScreen(
         }
         Spacer(Modifier.height(14.dp))
         SettingsSection(title = if (isEnglish) "About the app" else "Tentang aplikasi", card = card, foreground = foreground) {
-            Text("BD Studios v3.4.1", color = foreground, fontWeight = FontWeight.Bold)
+            Text("BD Studios v3.4.2", color = foreground, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
-                if (isEnglish) "A native Android editor for arranging images and videos, previewing edits, and exporting MP4 on-device. Media3 handles preview and export." else "Editor Android native untuk menyusun gambar dan video, melihat pratinjau, lalu mengekspor MP4 di perangkat. Media3 menangani pratinjau dan jalur ekspor.",
+                if (isEnglish) "A hybrid app: the home and settings screens are native Android, while the editor opens the BD Studios web editor inside the app. An internet connection is needed to load the editor and its local processing assets." else "Aplikasi hybrid: halaman utama dan pengaturan memakai Android native, sementara editor membuka editor web BD Studios di dalam aplikasi. Internet diperlukan untuk memuat editor dan aset pemrosesan lokalnya.",
                 color = muted,
                 lineHeight = 20.sp
             )
             Spacer(Modifier.height(10.dp))
-            Text(if (isEnglish) "The latest project and editing settings are saved in the device's local cache." else "Proyek dan setelan editing terakhir disimpan di cache lokal perangkat.", color = muted, lineHeight = 20.sp)
+            Text(if (isEnglish) "Video processing happens in the WebView on this device; media is not uploaded to the app server. Export files are saved to Downloads." else "Pemrosesan video berlangsung di WebView pada perangkat ini; media tidak diunggah ke server aplikasi. Hasil ekspor disimpan ke folder Download.", color = muted, lineHeight = 20.sp)
             Spacer(Modifier.height(10.dp))
             Text(
-                if (isEnglish) "Experimental export-only Real-ESRGAN ONNX path is included. It runs per frame on CPU and still needs real-device export, quality, memory, and thermal validation." else "Jalur eksperimen Real-ESRGAN ONNX hanya saat ekspor telah disertakan. Inferensi per frame berjalan di CPU dan masih perlu validasi ekspor, mutu, memori, serta suhu pada perangkat nyata.",
+                if (isEnglish) "The editor uses the web version and needs an internet connection. Keep the app open while rendering; download the finished file promptly." else "Editor menggunakan versi web dan memerlukan koneksi internet. Biarkan aplikasi terbuka selama rendering; segera unduh file setelah selesai.",
                 color = muted,
                 lineHeight = 20.sp
             )

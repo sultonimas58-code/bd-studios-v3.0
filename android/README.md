@@ -1,6 +1,15 @@
-# BD Studios Android v3.4.1
+# BD Studios Android v3.4.2
 
-BD Studios adalah aplikasi editor video Android native. Kreator: Bang D’Jack (Muhammad Zakaria Sultoni). Aplikasi tidak mengunggah media ke server.
+BD Studios v3.4.2 adalah aplikasi hybrid. Beranda dan Settings tetap berupa halaman Android native; halaman Editor memuat `https://bd-studios8.vercel.app/editor` di dalam Android WebView. Kreator: Bang D’Jack (Muhammad Zakaria Sultoni).
+
+## Perilaku editor WebView
+
+- Editor web membutuhkan internet untuk membuka halaman dan mengunduh aset pemrosesan. WebView membatasi navigasi internal ke domain editor yang ditetapkan; tautan ke luar dibuka dengan aplikasi Android yang sesuai.
+- Pemilih berkas HTML pada halaman editor didukung melalui file picker Android untuk mengimpor media.
+- Video tetap diproses di browser/WebView pada perangkat sesuai implementasi editor web. APK tidak mengirim file media ke server aplikasi; situs web yang dimuat dan kebijakan browser/perangkat tetap menjadi dependency runtime.
+- Hasil Blob hasil render dijembatani secara bertahap ke folder `Download/BD Studios`, tanpa mengubah seluruh video menjadi satu string base64 di memori. Di Android versi lama yang belum memiliki MediaStore Downloads, hasil diletakkan pada folder Download privat aplikasi.
+- Tombol kembali dari halaman web kembali ke beranda native; tombol Back perangkat menavigasi riwayat WebView bila tersedia, lalu kembali ke beranda. Halaman Settings tetap native.
+- Rendering dan fitur yang benar-benar tersedia mengikuti deployment situs di URL tersebut dan kemampuan perangkat. Build APK tidak membuktikan bahwa pemrosesan semua format maupun ekspor telah diuji pada ponsel.
 
 ## Build dan artefak
 
@@ -10,11 +19,15 @@ Build debug memakai Android SDK 36 dan JDK 21. Dari folder `android/`:
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-APK hasil build berada di `app/build/outputs/apk/debug/app-debug.apk`; salinan proyek ada di `../release-apk/BD-Studios-v3.4.1-debug.apk`. APK merupakan build debug Gradle, bukan paket distribusi Play Store. ABI yang dikemas adalah `arm64-v8a` dan `armeabi-v7a` agar satu APK tidak melewati batas unggah berkas GitHub 100 MB.
+APK hasil build berada di `app/build/outputs/apk/debug/app-debug.apk`; salinan proyek ada di `../release-apk/BD-Studios-v3.4.2-debug.apk`. APK merupakan build debug Gradle, bukan paket distribusi Play Store. ABI yang dikemas adalah `arm64-v8a` dan `armeabi-v7a` agar satu APK tidak melewati batas unggah berkas GitHub 100 MB.
 
-Versi yang tercatat pada pembaruan ini: Android minSdk 26, compileSdk/targetSdk 36, Gradle 9.8.0, Android Gradle Plugin 9.4.1, Kotlin 2.4.10, Media3 1.11.1 dan ONNX Runtime Android 1.32.0. APK v3.4.1 dibangun dengan versionCode 35 dan berukuran 84.455.589 byte; SHA-256: `cf9f2cbb642b3344cf815a415793964adf551ffad0802b797ab4350d0bfa9619`. Metadata diperiksa menggunakan `aapt`: package `com.bdstudios.editor`, minSdk 26, targetSdk 36. Build tidak memasang APK pada perangkat.
+Versi yang tercatat pada pembaruan ini: Android minSdk 26, compileSdk/targetSdk 36, Gradle 9.8.0, Android Gradle Plugin 9.4.1, Kotlin 2.4.10, Media3 1.11.1 dan ONNX Runtime Android 1.32.0. Versi 3.4.2 memakai versionCode 36; APK debug berukuran 84.471.973 byte dan SHA-256 `15765d1b8ac53593b4522ae7412ed6a95fcbdd02ac159111fb28a2fbd1819130`. Metadata diperiksa dengan `aapt`: package `com.bdstudios.editor`, versionCode 36, versionName 3.4.2, minSdk 26, targetSdk 36, izin INTERNET. Build dan 9 unit test JVM berhasil; APK tidak dipasang atau diuji pada perangkat Android nyata.
 
-Alur layar mengikuti susunan semi-Web yang diminta: Beranda, Pengaturan, dan Ruang Editor. Ruang Editor menempatkan tombol Kembali/Ekspor di header, lalu preview, timeline (termasuk tambah/ganti/hapus media), dan menu editing horizontal. Tampilan dibuat dengan Jetpack Compose native; preview, penyimpanan, dan ekspor media tetap berlangsung lokal menggunakan Media3, bukan mengunggah media ke server.
+Alur layar: Beranda, Pengaturan, dan Editor. Dua halaman pertama dibuat dengan Jetpack Compose; halaman Editor menampilkan UI serta kontrol versi web secara langsung dalam WebView.
+
+## Implementasi Android native terdahulu
+
+Source Media3/ONNX dan `EditorScreen.kt` native tetap berada di repo sebagai implementasi terdahulu/referensi. Rute Editor yang aktif pada v3.4.2 tidak memakai UI native tersebut; pengeditan dibuka dari halaman web yang disebut di atas. Catatan fitur native di bawah ini menjelaskan jalur source lama, bukan jaminan fitur aktif pada build hybrid ini.
 
 ## Fitur editor yang memiliki jalur implementasi
 
