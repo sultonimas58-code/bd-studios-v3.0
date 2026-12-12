@@ -1251,3 +1251,23 @@ html[data-native-android="true"] [id] {
 @media (prefers-reduced-motion: reduce) {
   .bd-home-settings,.bd-start-button { transition: none; }
 }
+
+/*
+ * Touch scrolling around the preview: vertical swipes over the picture scroll
+ * the page instead of being swallowed by the video element, and phones keep
+ * the preview short enough that a swipe can start outside it.
+ */
+.frame-reveal,
+.frame-reveal video {
+  touch-action: pan-y;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --preview-max-height: 56dvh;
+  }
+}
+
+html[data-native-android="true"] {
+  --preview-max-height: 52dvh;
+}

@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Editor header shows a back button beside the "Ruang Editor" label.
 - Settings screen carries the app information, creator contact, and copyright; the footer was removed from every screen.
 - Static export uses trailing slashes so every route works from the APK's local WebView server.
+- On Android, the trim filmstrip is generated only after Trim is opened, so picking a video no longer loads FFmpeg in the background while the page is being scrolled.
+- Phone previews are capped at 56dvh (52dvh in the APK), and vertical swipes over the video now scroll the page.
 
 ### Fixed
 - No changes released yet for this version.

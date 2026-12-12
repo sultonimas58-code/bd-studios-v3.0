@@ -29,6 +29,7 @@ import { installSelfTest } from "@/lib/selfTest";
 import { deepEqual } from "@/lib/editHistory";
 import { getPresetById } from "@/lib/presets";
 import { useTimelineFrames } from "@/hooks/useTimelineFrames";
+import { isNativeAndroid } from "@/lib/nativeDownloads";
 
 import { cn, formatDuration } from "@/lib/utils";
 import {
@@ -447,7 +448,11 @@ export default function VideoEditor() {
 
   const batch = useBatchExport();
   const join = useJoinClips(file, videoMetadata, handleFileSelect);
-  const timelineFrames = useTimelineFrames(file, duration, isProcessing || batch.running || join.running);
+  // The APK skips the filmstrip until Trim is opened: loading FFmpeg and
+  // extracting frames right after a video is picked made scrolling stutter
+  // on phones. The web keeps the eager strip.
+  const timelineFramesEnabled = !isNativeAndroid() || openSections.trim;
+  const timelineFrames = useTimelineFrames(file, duration, isProcessing || batch.running || join.running, timelineFramesEnabled);
 
   const outputRatio = useMemo(() => {
     const { width, height } = resolveOutputSize({

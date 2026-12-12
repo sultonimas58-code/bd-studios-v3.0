@@ -534,7 +534,8 @@ export default function VideoPreview({
         aria-label={reverse ? "Pratinjau video mundur" : "Pratinjau video (tekan Spasi untuk putar/jeda)"}
         style={{
           aspectRatio: outputSize ? `${outputSize.width} / ${outputSize.height}` : undefined,
-          maxHeight: "72dvh",
+          // Phones keep the preview shorter so a swipe can start outside it.
+          maxHeight: "var(--preview-max-height, 72dvh)",
           maxWidth: outputSize ? `min(100%, calc(72dvh * ${outputAspectRatio}))` : undefined,
           backgroundColor: recipe?.backgroundColor ?? "#000000",
           backgroundImage: backgroundImageUrl && recipe?.framing === "fit" ? `url("${backgroundImageUrl}")` : undefined,
