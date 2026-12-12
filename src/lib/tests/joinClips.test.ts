@@ -14,7 +14,7 @@ describe("joinProblem", () => {
   it("needs at least two clips and at most the limit", () => {
     expect(joinProblem([clip()])).toMatch(/at least one more/);
     expect(joinProblem([clip(), clip()])).toBeNull();
-    expect(joinProblem(Array.from({ length: MAX_JOIN_CLIPS + 1 }, () => clip()))).toMatch(/up to 10/);
+    expect(joinProblem(Array.from({ length: MAX_JOIN_CLIPS + 1 }, () => clip()))).toMatch(/up to 40/);
   });
 
   it("refuses more than 1 GB in all", () => {

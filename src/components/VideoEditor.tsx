@@ -624,6 +624,19 @@ export default function VideoEditor() {
                     hasMusic={!!musicFile}
                     musicName={musicFile?.name}
                     onOpenAudio={() => openToolPanel("audio", "Musik")}
+                    clips={join.clips.map((clip) => ({
+                      id: clip.id,
+                      name: clip.file.name,
+                      duration: clip.duration,
+                      status: clip.status,
+                    }))}
+                    onAddClips={join.add}
+                    onMoveClip={join.move}
+                    onRemoveClip={join.remove}
+                    onJoin={join.start}
+                    joining={join.running}
+                    joinProgress={join.progress}
+                    joinProblem={join.problem}
                   />
                 </>
               )}

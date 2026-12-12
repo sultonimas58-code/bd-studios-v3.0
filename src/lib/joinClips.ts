@@ -1,7 +1,7 @@
 /** Joining several clips into one source video (see buildJoinArguments). */
 
 /** At most this many clips in one join. */
-export const MAX_JOIN_CLIPS = 10;
+export const MAX_JOIN_CLIPS = 40;
 /** Combined size of the clips; the joined output has to fit in the engine's memory too. */
 export const MAX_JOIN_BYTES = 1024 * 1024 * 1024;
 /** Clips above about 1440p decode with far more memory, so fewer of them may be joined. */

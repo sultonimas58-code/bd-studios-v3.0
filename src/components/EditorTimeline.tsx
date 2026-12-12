@@ -1,10 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AudioLines, Image as ImageIcon, Music, Plus, Scissors, Type } from "lucide-react";
+import {
+  AudioLines,
+  ChevronLeft,
+  ChevronRight,
+  Image as ImageIcon,
+  Music,
+  Plus,
+  Scissors,
+  Trash2,
+  Type,
+} from "lucide-react";
 import { cn, formatDuration } from "@/lib/utils";
 import type { TextOverlay } from "@/lib/types";
 import { useLanguage } from "./LanguageProvider";
+
+export interface TimelineClip {
+  id: string;
+  name: string;
+  duration: number;
+  status: "reading" | "ready" | "error";
+}
 
 interface Props {
   file: File | null;
@@ -24,6 +41,15 @@ interface Props {
   hasMusic: boolean;
   musicName?: string;
   onOpenAudio: () => void;
+  /** Video segments on the video track; the first one is the editor's source. */
+  clips?: TimelineClip[];
+  onAddClips?: (files: File[]) => void;
+  onMoveClip?: (from: number, to: number) => void;
+  onRemoveClip?: (id: string) => void;
+  onJoin?: () => void;
+  joining?: boolean;
+  joinProgress?: number;
+  joinProblem?: string | null;
   /** Filmstrip generation is heavy on device: keep it off until the clip is ready. */
   enabled?: boolean;
 }
@@ -125,15 +151,27 @@ export default function EditorTimeline({
   hasMusic,
   musicName,
   onOpenAudio,
+  clips = [],
+  onAddClips,
+  onMoveClip,
+  onRemoveClip,
+  onJoin,
+  joining = false,
+  joinProgress = 0,
+  joinProblem = null,
   enabled = true,
 }: Props) {
   const { text } = useLanguage();
   const trackRef = useRef<HTMLDivElement>(null);
+  const clipInputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [selectedClip, setSelectedClip] = useState<string | null>(null);
   const frames = useFilmstrip(file, duration, enabled && !!file);
 
   const end = trimEnd ?? duration;
   const total = duration > 0 ? duration : 0;
+  const multi = clips.length > 1;
+  const clipIndex = clips.findIndex((clip) => clip.id === selectedClip);
 
   const timeFromClientX = useCallback(
     (clientX: number) => {
@@ -372,7 +410,31 @@ export default function EditorTimeline({
             )}
           </div>
 
-          {/* Video track: filmstrip with trim handles. */}
+          {/* Video track: one block per clip once there are several. */}
+          {multi ? (
+            <div className="bd-track bd-track-video bd-track-segments" role="group" aria-label={text("Track video", "Video track")}>
+              {clips.map((clip, index) => (
+                <button
+                  key={clip.id}
+                  type="button"
+                  className={cn("bd-segment", selectedClip === clip.id && "is-selected")}
+                  style={{ flexGrow: Math.max(clip.duration || 1, 0.5) }}
+                  onClick={() => setSelectedClip(clip.id)}
+                  aria-pressed={selectedClip === clip.id}
+                >
+                  <span className="bd-segment-index">{index + 1}</span>
+                  <span className="bd-clip-label">
+                    {clip.status === "reading"
+                      ? text("Membaca…", "Reading…")
+                      : clip.status === "error"
+                        ? text("Gagal dibaca", "Can't read")
+                        : formatDuration(clip.duration)}
+                  </span>
+                </button>
+              ))}
+              <div className="bd-timeline-playhead" style={{ left: `${playhead}%` }} aria-hidden="true" />
+            </div>
+          ) : (
           <div className="bd-track bd-track-video">
             <div className="bd-timeline-frames" aria-hidden="true">
               {frames.length > 0 ? (
@@ -409,9 +471,72 @@ export default function EditorTimeline({
               }}
             />
           </div>
+          )}
 
-          <div className="bd-timeline-playhead" style={{ left: `${playhead}%` }} aria-hidden="true" />
+          {!multi && (
+            <div className="bd-timeline-playhead" style={{ left: `${playhead}%` }} aria-hidden="true" />
+          )}
         </div>
+      </div>
+
+      <div className="bd-clipbar">
+        <button type="button" className="bd-timeline-add" onClick={() => clipInputRef.current?.click()}>
+          <Plus size={13} aria-hidden="true" /> {text("Tambah klip", "Add clip")}
+        </button>
+        <input
+          ref={clipInputRef}
+          type="file"
+          accept="video/*"
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            if (files.length > 0) onAddClips?.(files);
+            event.target.value = "";
+          }}
+        />
+        {multi && (
+          <>
+            <button
+              type="button"
+              className="bd-clipbar-btn"
+              disabled={clipIndex <= 0}
+              aria-label={text("Geser klip ke kiri", "Move clip left")}
+              onClick={() => onMoveClip?.(clipIndex, clipIndex - 1)}
+            >
+              <ChevronLeft size={14} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="bd-clipbar-btn"
+              disabled={clipIndex < 0 || clipIndex >= clips.length - 1}
+              aria-label={text("Geser klip ke kanan", "Move clip right")}
+            >
+              <ChevronRight size={14} aria-hidden="true" onClick={() => onMoveClip?.(clipIndex, clipIndex + 1)} />
+            </button>
+            <button
+              type="button"
+              className="bd-clipbar-btn"
+              disabled={clipIndex < 0 || clips.length < 2}
+              aria-label={text("Hapus klip dari daftar", "Remove clip from the list")}
+              onClick={() => selectedClip && onRemoveClip?.(selectedClip)}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="bd-timeline-add is-on"
+              disabled={joining || !!joinProblem}
+              onClick={onJoin}
+              title={joinProblem ?? undefined}
+            >
+              {joining
+                ? `${text("Menggabungkan", "Joining")} ${joinProgress}%`
+                : text(`Gabungkan ${clips.length} klip`, `Join ${clips.length} clips`)}
+            </button>
+          </>
+        )}
+        {multi && <span className="bd-clipbar-note">{text("Ketuk klip untuk memilih, lalu geser urutannya.", "Tap a clip to select it, then reorder.")}</span>}
       </div>
     </section>
   );

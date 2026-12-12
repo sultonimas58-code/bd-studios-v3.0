@@ -1380,3 +1380,23 @@ html[data-native-android="true"] {
 
 .bd-clip-audio { background: rgba(40, 150, 100, .55); }
 .bd-track-audio { background: rgba(255, 255, 255, .02); }
+
+/* Video track with several clips, and the clip toolbar under the timeline. */
+.bd-track-segments { display: flex; gap: 2px; padding: 2px; background: var(--viewer); }
+.bd-segment {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; min-width: 0; flex-basis: 0;
+  padding: 0 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .18); border-radius: 3px;
+  background: rgba(70, 70, 90, .85); color: #fff; font-size: 10px; white-space: nowrap;
+}
+.bd-segment.is-selected { border-color: #fff; background: rgba(120, 90, 210, .85); }
+.bd-segment-index {
+  display: inline-grid; place-items: center; min-width: 14px; height: 14px; border-radius: 3px;
+  background: rgba(255, 255, 255, .2); font-size: 9px; font-weight: 700;
+}
+.bd-clipbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bd-clipbar-btn {
+  display: inline-grid; place-items: center; width: 30px; height: 30px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text);
+}
+.bd-clipbar-btn:disabled { opacity: .35; }
+.bd-clipbar-note { color: var(--muted); font-size: 10px; }
