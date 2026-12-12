@@ -13,6 +13,7 @@ class WebAssetRoutesTest {
     @Test
     fun mapsRootAndTrailingSlashRoutes() {
         assertEquals(listOf("index.html"), WebAssetRoutes.candidatePaths("/"))
+        assertEquals(listOf("setting.html", "setting/index.html"), WebAssetRoutes.candidatePaths("/setting"))
         assertEquals(listOf("setting.html", "setting/index.html"), WebAssetRoutes.candidatePaths("/setting/"))
     }
 

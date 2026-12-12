@@ -52,15 +52,17 @@ import java.io.File
 import java.io.OutputStream
 
 private const val LOCAL_WEB_HOST = "appassets.androidplatform.net"
-private const val LOCAL_EDITOR_URL = "https://$LOCAL_WEB_HOST/editor"
+private const val LOCAL_WEB_ORIGIN = "https://$LOCAL_WEB_HOST"
 private const val JS_BRIDGE_NAME = "BDStudiosAndroid"
 
 @Composable
-fun WebEditorScreen(
-    isEnglish: Boolean,
-    isDark: Boolean,
+fun BundledWebScreen(
+    startPath: String,
     onBack: () -> Unit
 ) {
+    val startUrl = remember(startPath) {
+        "$LOCAL_WEB_ORIGIN/${startPath.trimStart('/')}"
+    }
     val currentOnBack by rememberUpdatedState(onBack)
     var webView by remember { mutableStateOf<WebView?>(null) }
     var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -101,7 +103,7 @@ fun WebEditorScreen(
                 val assetLoader = createBundledAssetLoader(viewContext)
                 WebView(viewContext).apply {
                     webView = this
-                    setBackgroundColor(if (isDark) android.graphics.Color.rgb(8, 8, 10) else android.graphics.Color.rgb(248, 247, 251))
+                    setBackgroundColor(android.graphics.Color.rgb(8, 8, 10))
                     settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
@@ -128,6 +130,21 @@ fun WebEditorScreen(
                         override fun onProgressChanged(view: WebView?, newProgress: Int) {
                             loadProgress = newProgress.coerceIn(0, 100)
                             isLoading = newProgress < 100
+                        }
+
+                        override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                            if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR &&
+                                message.sourceId().contains(LOCAL_WEB_HOST)
+                            ) {
+                                val detail = "${message.message()} (${message.sourceId().substringAfter(LOCAL_WEB_HOST)}:${message.lineNumber()})"
+                                webView?.post {
+                                    if (loadError == null) {
+                                        loadError = "Kesalahan JavaScript: ${detail.take(260)}"
+                                        isLoading = false
+                                    }
+                                }
+                            }
+                            return true
                         }
 
                         override fun onShowFileChooser(
@@ -175,6 +192,25 @@ fun WebEditorScreen(
                             return true
                         }
 
+                        override fun onReceivedHttpError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            errorResponse: WebResourceResponse?
+                        ) {
+                            val uri = request?.url ?: return
+                            val status = errorResponse?.statusCode ?: return
+                            if (uri.host.equals(LOCAL_WEB_HOST, ignoreCase = true) &&
+                                uri.path.orEmpty().startsWith("/_next/") && status >= 400
+                            ) {
+                                view?.post {
+                                    if (loadError == null) {
+                                        loadError = "Aset Editor gagal dimuat (HTTP $status): ${uri.path}"
+                                        isLoading = false
+                                    }
+                                }
+                            }
+                        }
+
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             isLoading = true
                             loadError = null
@@ -189,14 +225,14 @@ fun WebEditorScreen(
                         @Suppress("DEPRECATION")
                         override fun onReceivedError(view: WebView?, errorCode: Int, description: String?, failingUrl: String?) {
                             if (failingUrl == view?.url) {
-                                loadError = description ?: "Bundled editor page could not be loaded"
+                                loadError = description ?: "Halaman lokal tidak dapat dimuat"
                                 isLoading = false
                             }
                         }
 
                         override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                             if (request?.isForMainFrame == true) {
-                                loadError = error?.description?.toString() ?: "Bundled editor page could not be loaded"
+                                loadError = error?.description?.toString() ?: "Halaman lokal tidak dapat dimuat"
                                 isLoading = false
                             }
                         }
@@ -213,12 +249,12 @@ fun WebEditorScreen(
                             )
                         }
                     }
-                    loadUrl(LOCAL_EDITOR_URL)
+                    loadUrl(startUrl)
                 }
             },
             update = { view ->
-                view.setBackgroundColor(if (isDark) android.graphics.Color.rgb(8, 8, 10) else android.graphics.Color.rgb(248, 247, 251))
-                if (view.url == null) view.loadUrl(LOCAL_EDITOR_URL)
+                view.setBackgroundColor(android.graphics.Color.rgb(8, 8, 10))
+                if (view.url == null) view.loadUrl(startUrl)
             }
         )
 
@@ -235,15 +271,15 @@ fun WebEditorScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(if (isEnglish) "Bundled editor could not be opened" else "Editor lokal tidak dapat dibuka", style = MaterialTheme.typography.titleMedium)
+                Text("Halaman BD Studios tidak dapat dimuat", style = MaterialTheme.typography.titleMedium)
                 Text(loadError.orEmpty(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                 Button(onClick = {
                     loadError = null
                     isLoading = true
                     loadProgress = 0
-                    webView?.loadUrl(LOCAL_EDITOR_URL)
-                }) { Text(if (isEnglish) "Retry" else "Coba lagi") }
-                TextButton(onClick = onBack) { Text(if (isEnglish) "Back to app" else "Kembali ke aplikasi") }
+                    webView?.loadUrl(startUrl)
+                }) { Text("Coba lagi") }
+                TextButton(onClick = onBack) { Text("Kembali ke aplikasi") }
             }
         }
 
