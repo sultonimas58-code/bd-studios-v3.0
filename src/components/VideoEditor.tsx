@@ -66,6 +66,7 @@ import { useJoinClips } from "@/hooks/useJoinClips";
 import { useAppHeader } from "./AppHeader";
 import SubtitleControl from "./SubtitleControl";
 import EditorToolDock, { type EditorToolLabel, type PanelTarget } from "./EditorToolDock";
+import EditorTimeline from "./EditorTimeline";
 
 /**
  * Collapsible tool section. The panel animates open and closed through grid
@@ -357,6 +358,7 @@ export default function VideoEditor() {
     export: false,
   });
   const [activeTool, setActiveTool] = useState<EditorToolLabel | null>(null);
+  const [previewTime, setPreviewTime] = useState(0);
   // Overlay settings are part of the undoable edit and the saved project
   // (useVideoEditor), so they aren't persisted separately here.
 
@@ -570,6 +572,7 @@ export default function VideoEditor() {
                       onUpdateText={handleUpdateTextOverlay}
                       imageOverlay={overlayFile ? { file: overlayFile, position: overlayPosition, size: overlaySize, opacity: overlayOpacity, x: overlayX, y: overlayY } : null}
                       onImageOverlayPositionChange={setOverlayLocation}
+                      onTimeUpdate={setPreviewTime}
                       cropEditor={
                         openSections.crop
                           ? { ratio: aspectRatio(cropAspect, outputRatio), onChange: (crop) => updateRecipe({ crop }) }
@@ -578,6 +581,20 @@ export default function VideoEditor() {
                     />
                   </div>
 
+                  <EditorTimeline
+                    file={file}
+                    duration={duration}
+                    currentTime={previewTime}
+                    trimStart={recipe.trimStart}
+                    trimEnd={recipe.trimEnd}
+                    enabled={timelineFramesEnabled}
+                    onSeek={(time) => {
+                      const video = videoRef.current;
+                      if (video) video.currentTime = time;
+                      setPreviewTime(time);
+                    }}
+                    onTrimChange={(start, end) => updateRecipe({ trimStart: start, trimEnd: end })}
+                  />
                 </>
               )}
             </section>

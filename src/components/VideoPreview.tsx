@@ -29,6 +29,8 @@ interface Props {
   multiTrackVideoRefs?: Record<string, RefObject<HTMLVideoElement | null>>;
   /** While the Crop section is open: the crop box to draw, and where its changes go. */
   cropEditor?: { ratio: number | null; onChange: (crop: CropRect) => void } | null;
+  /** Playback position, for the timeline under the preview. */
+  onTimeUpdate?: (time: number) => void;
 }
 
 export default function VideoPreview({
@@ -44,6 +46,7 @@ export default function VideoPreview({
   multiTrackState,
   multiTrackVideoRefs,
   cropEditor = null,
+  onTimeUpdate,
 }: Props) {
   const lastId = useRef(0);
   const urlRef = useRef<string | null>(null);
@@ -81,22 +84,24 @@ export default function VideoPreview({
     return () => URL.revokeObjectURL(url);
   }, [backgroundImageFile]);
 
+  // Fullscreen is an in-app overlay rather than the browser Fullscreen API:
+  // the WebView used by the APK can hide the page toolbar, which left no way
+  // back. The overlay keeps its own always-visible exit button and Escape key.
   useEffect(() => {
-    const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === previewContainerRef.current);
-    document.addEventListener("fullscreenchange", syncFullscreen);
-    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
-  }, []);
+    if (!isFullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsFullscreen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isFullscreen]);
 
-  const toggleFullscreen = useCallback(async () => {
-    const container = previewContainerRef.current;
-    if (!container) return;
-    try {
-      if (document.fullscreenElement === container) await document.exitFullscreen();
-      else if (container.requestFullscreen) await container.requestFullscreen();
-    } catch (error) {
-      console.warn("Fullscreen preview is unavailable in this browser.", error);
-    }
-  }, []);
+  const toggleFullscreen = useCallback(() => setIsFullscreen((open) => !open), []);
   
   // Phase 1 MVP: Multi-track URL management
   const multiTrackUrlRefs = useRef<Record<string, string | null>>({});
@@ -528,7 +533,10 @@ export default function VideoPreview({
         role="group"
         // The frame wipes open once when a video is first shown (clip-path on
         // this wrapper only; the <video> itself is never animated).
-        className="frame-reveal relative aspect-video w-full overflow-hidden rounded-[4px] border border-[var(--viewer-frame)] bg-[var(--viewer)]"
+        className={cn(
+          "frame-reveal relative aspect-video w-full overflow-hidden rounded-[4px] border border-[var(--viewer-frame)] bg-[var(--viewer)]",
+          isFullscreen && "bd-preview-fullscreen"
+        )}
         tabIndex={0}
         onKeyDown={handleKeyDown}
         aria-label={reverse ? "Pratinjau video mundur" : "Pratinjau video (tekan Spasi untuk putar/jeda)"}
@@ -543,6 +551,17 @@ export default function VideoPreview({
           backgroundSize: "cover",
         }}
       >
+        {isFullscreen && (
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(false)}
+            className="bd-preview-exit btn btn-primary btn-sm"
+            aria-label="Keluar layar penuh"
+          >
+            <Minimize2 size={16} aria-hidden="true" />
+            Keluar
+          </button>
+        )}
         {isLoading && (
           <div
             className="absolute inset-0 flex items-center justify-center text-xs text-white/60"
@@ -568,9 +587,13 @@ export default function VideoPreview({
             if (videoWidth > 0 && videoHeight > 0) setSourceRatio(videoWidth / videoHeight);
             setMediaDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0);
             setReversePlayhead(e.currentTarget.currentTime || 0);
+            onTimeUpdate?.(e.currentTarget.currentTime || 0);
             setIsLoading(false);
           }}
-          onTimeUpdate={(event) => setReversePlayhead(event.currentTarget.currentTime)}
+          onTimeUpdate={(event) => {
+            setReversePlayhead(event.currentTarget.currentTime);
+            onTimeUpdate?.(event.currentTarget.currentTime);
+          }}
           onPlay={() => setForwardPlaying(true)}
           onPause={() => setForwardPlaying(false)}
           playsInline
