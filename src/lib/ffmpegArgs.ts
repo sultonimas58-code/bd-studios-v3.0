@@ -2,7 +2,7 @@ import { EditRecipe, BackgroundMusicOptions, ImageOverlayOptions, OverlayPositio
 import { buildTextFilter, TEXT_FONT_FILE } from "./text-overlay";
 import { cropFilter } from "./crop";
 import { capTo1080p, getPresetById } from "./presets";
-import { escapeWatermarkText, resolveWatermarkFont, sanitizeWatermarkText } from "./watermark";
+import { buildWatermarkFilters } from "./watermark";
 
 // The FFmpeg command line for every export is built here and only here.
 // ffmpeg.worker.ts runs these commands; ffmpeg.ts re-exports the filter
@@ -138,17 +138,12 @@ export function assertFiniteArgs(args: string[]): string[] {
  * text and picks a bundled font; an empty text means no watermark at all.
  */
 export function buildBrandWatermarkFilter(
-  recipe: Pick<EditRecipe, "watermarkText" | "watermarkFont">,
+  recipe: Pick<EditRecipe, "watermarkText" | "watermarkFont" | "watermarkModel" | "watermarkSize" | "watermarkOpacity" | "watermarkPosition" | "watermarkMargin">,
   targetW: number,
   targetH: number,
 ): string | null {
-  const text = sanitizeWatermarkText(recipe.watermarkText);
-  if (!text) return null;
-  const font = resolveWatermarkFont(recipe.watermarkFont);
-  const fontSize = Math.max(12, Math.min(32, Math.round(targetH * 0.02)));
-  const padX = Math.max(12, Math.round(targetW * 0.02));
-  const padY = Math.max(10, Math.round(targetH * 0.02));
-  return `drawtext=fontfile=${font.ffmpegFile}:text='${escapeWatermarkText(text)}':x=${padX}:y=${padY}:fontsize=${fontSize}:fontcolor=white@0.65:fix_bounds=1`;
+  const filters = buildWatermarkFilters(recipe, targetW, targetH);
+  return filters.length > 0 ? filters.join(",") : null;
 }
 
 const SUPPORTED_ANIMATIONS = new Set(["none", "fade-in", "fade-out"]);

@@ -1,7 +1,7 @@
 import { DEFAULT_RECIPE } from "@/lib/constants";
 import { EditRecipe, normalizeBackgroundColor, OverlayPosition, isValidRecipe, TextOverlay } from "@/lib/types";
 import { generateTextOverlayId } from "@/lib/text-overlay";
-import { resolveWatermarkFont, sanitizeWatermarkText } from "@/lib/watermark";
+import { resolveWatermark } from "@/lib/watermark";
 
 export const RECIPE_STORAGE_KEY = "reframe:recipe";
 export const LEGACY_SETTINGS_KEY = "reframe-settings";
@@ -64,8 +64,18 @@ export function migrateRecipe(recipe: Partial<EditRecipe>): EditRecipe {
     trimStart: typeof recipe.trimStart === "number" ? Math.max(0, recipe.trimStart) : DEFAULT_RECIPE.trimStart,
     rotate: rotateValue,
     textOverlays: Array.isArray(recipe.textOverlays) ? recipe.textOverlays.map(sanitizeTextOverlay) : [],
-    watermarkText: sanitizeWatermarkText(recipe.watermarkText),
-    watermarkFont: resolveWatermarkFont(recipe.watermarkFont).name,
+    ...(() => {
+      const watermark = resolveWatermark(recipe);
+      return {
+        watermarkText: watermark.text,
+        watermarkFont: watermark.font.name,
+        watermarkModel: watermark.model,
+        watermarkSize: watermark.size,
+        watermarkOpacity: watermark.opacity,
+        watermarkPosition: watermark.position,
+        watermarkMargin: watermark.margin,
+      };
+    })(),
   };
 }
 

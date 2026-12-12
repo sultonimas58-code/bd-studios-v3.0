@@ -824,7 +824,7 @@ html[data-privacy-dismissed] [data-privacy-banner] {
 
 
 /* Native Android editor palette; the web theme remains unchanged. */
-html[data-native-android="true"] {
+html[data-native-android="true"].dark {
   color-scheme: dark;
   --bg: #08090e;
   --surface: #11131a;
@@ -884,8 +884,8 @@ html[data-native-android="true"] .btn-primary:hover {
   background: var(--accent-hover);
 }
 
-html[data-native-android="true"] .field,
-html[data-native-android="true"] .choice {
+html[data-native-android="true"].dark .field,
+html[data-native-android="true"].dark .choice {
   color-scheme: dark;
 }
 
@@ -1268,7 +1268,7 @@ html[data-native-android="true"] [id] {
   }
 }
 
-html[data-native-android="true"] {
+html[data-native-android="true"].dark {
   --preview-max-height: 52dvh;
 }
 
@@ -1424,3 +1424,56 @@ html:not(.dark) .bd-home-simple { background: transparent; }
 /* Free layers above the video: any text, image or music can share a row. */
 .bd-track-free { background: rgba(255, 255, 255, .025); }
 html:not(.dark) .bd-track-free { background: rgba(0, 0, 0, .03); }
+
+/* Watermark studio: preview, model cards and position picker. */
+.bd-wm-preview {
+  position: relative; display: grid; aspect-ratio: 16 / 9; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: radial-gradient(ellipse at 70% 20%, rgba(124, 58, 237, .45), transparent 60%), #120a1f;
+}
+.bd-wm-preview-tag { position: absolute; color: #fff; font-weight: 600; line-height: 1.15; max-width: 88%; overflow: hidden; white-space: nowrap; }
+.bd-wm-preview-tag.is-top-left { top: 0; left: 0; }
+.bd-wm-preview-tag.is-top-right { top: 0; right: 0; }
+.bd-wm-preview-tag.is-bottom-left { bottom: 0; left: 0; }
+.bd-wm-preview-tag.is-bottom-right { bottom: 0; right: 0; }
+.bd-wm-preview-tag.is-center { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.bd-wm-preview-tag.is-model1 { padding-block: 2px; border-block: 1px solid currentColor; }
+.bd-wm-preview-tag.is-model2 { padding: 3px 7px; border: 1px solid rgba(255,255,255,.45); background: rgba(0,0,0,.35); font-weight: 800; }
+.bd-wm-preview-tag.is-model3 { padding-bottom: 3px; border-bottom: 1px solid rgba(255,255,255,.6); font-style: italic; font-weight: 500; }
+
+.bd-wm-model {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; text-align: left;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
+}
+.bd-wm-model.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.bd-wm-model-sample {
+  display: grid; width: 78px; height: 46px; flex: 0 0 auto; place-items: center; overflow: hidden;
+  border-radius: 6px; background: #150c24; color: #fff; font-size: 9px; letter-spacing: .12em;
+}
+.bd-wm-model-sample.is-model1 { border-block: 1px solid rgba(255,255,255,.7); margin: 0 8px; }
+.bd-wm-model-sample.is-model2 { border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.12); font-weight: 800; }
+.bd-wm-model-sample.is-model3 { border-bottom: 1px solid rgba(255,255,255,.7); font-style: italic; letter-spacing: .02em; font-size: 13px; }
+.bd-wm-model-copy { display: grid; gap: 2px; min-width: 0; }
+.bd-wm-model-copy strong { font-size: 12px; font-weight: 700; }
+.bd-wm-model-copy small { color: var(--muted); font-size: 10px; line-height: 1.4; }
+
+.bd-wm-position-grid { display: grid; max-width: 210px; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.bd-wm-position { height: 42px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.bd-wm-position.is-active { border-color: var(--accent); background: var(--accent); }
+.bd-wm-clear { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; color: var(--muted); font-size: 11px; font-weight: 600; }
+.bd-wm-clear:hover { color: var(--text); }
+
+/* High contrast follows the active theme: black on white in light mode. */
+html:not(.dark)[data-theme="high-contrast"] {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #ffffff;
+  --border: #000000; --border-strong: #000000;
+  --text: #000000; --text-secondary: #000000; --muted: #000000;
+  --selected: #0000ee; --selected-bg: #ffffff; --on-selected: #ffffff; --control: #000000;
+  color-scheme: light;
+}
+
+/* The home header stays readable in light mode whatever the contrast palette is. */
+html:not(.dark) .bd-home-brand,
+html:not(.dark) .bd-home-brand-copy strong,
+html:not(.dark) .bd-home-brand-copy > span { color: #121211; }
+html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a4744; }

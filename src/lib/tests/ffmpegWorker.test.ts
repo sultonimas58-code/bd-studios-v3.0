@@ -242,7 +242,7 @@ describe("ffmpeg.worker", () => {
     send({ ...exportRequest({ watermarkText: "My Studio" }), id: "job2" });
     await waitFor("result");
     expect([...ffmpeg().writes.keys()]).toContain("reframe-text.ttf");
-    expect(ffmpeg().execCalls.at(-1)!.join(" ")).toContain("text='My Studio'");
+    expect(ffmpeg().execCalls.at(-1)!.join(" ")).toContain("text='MY STUDIO'");
     expect(ffmpeg().execCalls.at(-1)!.join(" ")).toContain("fontfile=reframe-text.ttf");
     expect(ffmpeg().deleted).toContain("reframe-text.ttf");
     expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/fonts/Geist-Regular.ttf"))).toBe(true);

@@ -11,7 +11,6 @@ import {
   formatEstimatedSize,
 } from "@/lib/exportEstimate";
 import { useLanguage } from "./LanguageProvider";
-import { MAX_WATERMARK_LENGTH, WATERMARK_FONTS, resolveWatermarkFont } from "@/lib/watermark";
 
 interface Props {
   recipe: EditRecipe;
@@ -285,47 +284,6 @@ export default function ExportSettings({
         </div>
       </div>
 
-      {!isAudioFormat(recipe.format) && (
-        <div>
-          <label htmlFor="watermark-text" className="label mb-1 block">
-            {text("Watermark (pojok kiri atas)", "Watermark (top-left corner)")}
-          </label>
-          <input
-            id="watermark-text"
-            type="text"
-            value={recipe.watermarkText ?? ""}
-            maxLength={MAX_WATERMARK_LENGTH}
-            placeholder={text("Kosongkan untuk tanpa watermark", "Leave empty for no watermark")}
-            onChange={(e) => onChange({ watermarkText: e.target.value })}
-            className="input w-full"
-          />
-          <p className="hint mt-1">
-            {text("Teks ini dibakar ke video saat ekspor.", "This text is burned into the video on export.")}
-          </p>
-          <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={text("Font watermark", "Watermark font")}>
-            {WATERMARK_FONTS.map((font) => {
-              const active = resolveWatermarkFont(recipe.watermarkFont).name === font.name;
-              return (
-                <button
-                  key={font.name}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onChange({ watermarkFont: font.name })}
-                  className={cn(
-                    "rounded-lg border px-2 py-2 text-xs transition-colors",
-                    active
-                      ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]"
-                      : "border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]"
-                  )}
-                  style={{ fontFamily: font.family }}
-                >
-                  {font.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </>
   );
 }

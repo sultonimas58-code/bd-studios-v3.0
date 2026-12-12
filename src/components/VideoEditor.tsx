@@ -16,6 +16,7 @@ import AudioSpeedControl from "./AudioSpeedControl";
 import SoundtrackControl from "./SoundtrackControl";
 import FormatSelector from "./FormatSelector";
 import ExportSettings from "./ExportSettings";
+import WatermarkControl from "./WatermarkControl";
 import ExportOverlay, { type ExportSummary } from "./ExportOverlay";
 import DownloadOnlyResult from "./DownloadOnlyResult";
 import ImageOverlay from "./ImageOverlay";
@@ -364,6 +365,7 @@ export default function VideoEditor() {
     join: false,
     batch: false,
     export: false,
+    watermark: false,
   });
   const [activeTool, setActiveTool] = useState<EditorToolLabel | null>(null);
   const [previewTime, setPreviewTime] = useState(0);
@@ -1189,6 +1191,21 @@ export default function VideoEditor() {
                   <div className="space-y-5">
                     <ExportSettings recipe={recipe} duration={duration} onChange={updateRecipe} />
                   </div>
+                </AccordionSection>
+
+                <AccordionSection
+                  id="watermark"
+                  icon={<Type size={15} />}
+                  title={text("Watermark", "Watermark")}
+                  summary={
+                    (recipe.watermarkText ?? "").trim()
+                      ? text("Aktif", "On")
+                      : text("Tanpa watermark", "No watermark")
+                  }
+                  isOpen={openSections.watermark}
+                  onToggle={() => toggleSection("watermark")}
+                >
+                  <WatermarkControl recipe={recipe} onChange={updateRecipe} />
                 </AccordionSection>
               </div>
 
