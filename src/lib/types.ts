@@ -53,6 +53,8 @@ export interface TextOverlay {
   box?: boolean;
   /** Outer line around glyphs, in pixels; 0 means text only. */
   outlineWidth?: number;
+  /** Free track (0–2) above the video track where this caption is placed. */
+  track?: number;
 }
 
 export interface EditRecipe {
@@ -85,6 +87,10 @@ export interface EditRecipe {
   textOverlays: TextOverlay[];
   /** The part of the source kept (src/lib/crop.ts). Missing or null keeps the whole frame. */
   crop?: CropRect | null;
+  /** Text burned into the top-left corner on export; empty or missing means no watermark. */
+  watermarkText?: string;
+  /** Watermark font name from WATERMARK_FONTS; missing uses the default font. */
+  watermarkFont?: string;
   version: number;
 }
 
@@ -209,11 +215,14 @@ export function isValidRecipe(value: unknown): value is EditRecipe {
   if (typeof v.upscaleEnhancement !== "boolean") return false;
   if (!Array.isArray(v.textOverlays)) return false;
   if (!isValidCrop(v.crop)) return false;
+  if (v.watermarkText !== undefined && typeof v.watermarkText !== "string") return false;
+  if (v.watermarkFont !== undefined && typeof v.watermarkFont !== "string") return false;
 
   for (const overlay of v.textOverlays) {
     if (!overlay || typeof overlay !== "object") return false;
     if (typeof overlay.id !== "string") return false;
     if (typeof overlay.text !== "string") return false;
+    if (overlay.track !== undefined && (!Number.isInteger(overlay.track) || overlay.track < 0 || overlay.track > 2)) return false;
     if (typeof overlay.x !== "number" || !isFinite(overlay.x) || overlay.x < 0 || overlay.x > 100) return false;
     if (typeof overlay.y !== "number" || !isFinite(overlay.y) || overlay.y < 0 || overlay.y > 100) return false;
     if (typeof overlay.fontSize !== "number" || !isFinite(overlay.fontSize) || overlay.fontSize < 12 || overlay.fontSize > 120) return false;

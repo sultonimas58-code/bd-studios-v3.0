@@ -15,6 +15,7 @@ import { isWithin1080p, PRESETS } from "./presets";
 import { clampCrop, isValidCrop } from "./crop";
 import { normalizeBackgroundColor, OUTPUT_FORMATS, RECIPE_VERSION, type OverlayPosition, type TextOverlay } from "./types";
 import type { EditState, ImageOverlaySettings } from "./editHistory";
+import { resolveWatermarkFont, sanitizeWatermarkText } from "./watermark";
 
 export const PROJECT_FORMAT = "reframe-project";
 export const PROJECT_SCHEMA_VERSION = 1;
@@ -134,6 +135,7 @@ function parseTextOverlay(raw: unknown, index: number): TextOverlay {
     ...(raw.outlineWidth !== undefined ? { outlineWidth: num(raw, "outlineWidth", 0, 12, `${label} outerline`) } : {}),
     ...timing,
     ...(raw.box !== undefined ? { box: bool(raw, "box") } : {}),
+    ...(raw.track !== undefined ? { track: Math.round(num(raw, "track", 0, 2, `${label} track`)) } : {}),
   };
 }
 
@@ -198,6 +200,8 @@ function parseRecipe(raw: unknown): EditState["recipe"] {
     sharpness: num(raw, "sharpness", 0, 3),
     upscaleEnhancement: raw.upscaleEnhancement === undefined ? false : bool(raw, "upscaleEnhancement"),
     textOverlays,
+    watermarkText: typeof raw.watermarkText === "string" ? sanitizeWatermarkText(raw.watermarkText) : "",
+    watermarkFont: resolveWatermarkFont(typeof raw.watermarkFont === "string" ? raw.watermarkFont : undefined).name,
     ...(crop ? { crop } : {}),
     version: RECIPE_VERSION,
   };

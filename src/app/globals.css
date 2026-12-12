@@ -1420,3 +1420,7 @@ html:not(.dark) .bd-home-simple { background: transparent; }
 .bd-filter-chip.is-active { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent) inset; }
 .bd-filter-swatch { display: block; width: 100%; aspect-ratio: 1; border-radius: 5px; }
 .bd-filter-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Free layers above the video: any text, image or music can share a row. */
+.bd-track-free { background: rgba(255, 255, 255, .025); }
+html:not(.dark) .bd-track-free { background: rgba(0, 0, 0, .03); }

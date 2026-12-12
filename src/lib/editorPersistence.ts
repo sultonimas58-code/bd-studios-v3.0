@@ -1,6 +1,7 @@
 import { DEFAULT_RECIPE } from "@/lib/constants";
 import { EditRecipe, normalizeBackgroundColor, OverlayPosition, isValidRecipe, TextOverlay } from "@/lib/types";
 import { generateTextOverlayId } from "@/lib/text-overlay";
+import { resolveWatermarkFont, sanitizeWatermarkText } from "@/lib/watermark";
 
 export const RECIPE_STORAGE_KEY = "reframe:recipe";
 export const LEGACY_SETTINGS_KEY = "reframe-settings";
@@ -34,6 +35,9 @@ function sanitizeTextOverlay(overlay: any): TextOverlay {
     fontPath: typeof overlay.fontPath === "string" ? overlay.fontPath : undefined,
     opacity: typeof overlay.opacity === "number" && isFinite(overlay.opacity) ? clamp(overlay.opacity, 0, 100) : 100,
     outlineWidth: typeof overlay.outlineWidth === "number" && isFinite(overlay.outlineWidth) ? clamp(overlay.outlineWidth, 0, 12) : 0,
+    start: typeof overlay.start === "number" && isFinite(overlay.start) && overlay.start >= 0 ? overlay.start : undefined,
+    end: typeof overlay.end === "number" && isFinite(overlay.end) ? overlay.end : undefined,
+    track: Number.isInteger(overlay.track) && overlay.track >= 0 && overlay.track <= 2 ? overlay.track : undefined,
   };
 }
 
@@ -60,6 +64,8 @@ export function migrateRecipe(recipe: Partial<EditRecipe>): EditRecipe {
     trimStart: typeof recipe.trimStart === "number" ? Math.max(0, recipe.trimStart) : DEFAULT_RECIPE.trimStart,
     rotate: rotateValue,
     textOverlays: Array.isArray(recipe.textOverlays) ? recipe.textOverlays.map(sanitizeTextOverlay) : [],
+    watermarkText: sanitizeWatermarkText(recipe.watermarkText),
+    watermarkFont: resolveWatermarkFont(recipe.watermarkFont).name,
   };
 }
 

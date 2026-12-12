@@ -657,15 +657,24 @@ export default function VideoEditor() {
                     selectedTextId={selectedTextId}
                     onSelectText={setSelectedTextId}
                     onUpdateText={handleUpdateTextOverlay}
-                    onAddText={() => {
+                    onAddText={(requestedTrack) => {
                       const start = Math.min(previewTime, Math.max(totalDuration - 0.2, 0));
+                      const existing = recipe.textOverlays ?? [];
+                      const busy = new Set(
+                        existing
+                          .filter((item) => (item.start ?? 0) <= start && (item.end ?? totalDuration) > start)
+                          .map((item) => item.track ?? 0)
+                      );
+                      const freeTrack = [0, 1, 2].find((track) => !busy.has(track)) ?? 0;
+                      const track = typeof requestedTrack === "number" ? requestedTrack : freeTrack;
                       const overlay = {
                         ...createDefaultTextOverlay(),
                         text: text("Teks baru", "New text"),
                         start,
                         end: Math.min(start + 3, totalDuration || start + 3),
+                        track,
                       };
-                      updateRecipe({ textOverlays: [...(recipe.textOverlays ?? []), overlay] });
+                      updateRecipe({ textOverlays: [...existing, overlay] });
                       setSelectedTextId(overlay.id);
                       openToolPanel("text", "Teks");
                     }}

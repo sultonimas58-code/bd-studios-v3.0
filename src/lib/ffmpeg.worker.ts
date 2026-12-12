@@ -3,6 +3,7 @@ import { toBlobURL } from "@ffmpeg/util";
 import { EditRecipe, BackgroundMusicOptions, ImageOverlayOptions, isAudioFormat, type OutputFormat } from "./types";
 import { TEXT_FONT_FILE, TEXT_FONT_URL } from "./text-overlay";
 import { getBundledFontForFamily } from "./fontCatalog";
+import { resolveWatermarkFont, sanitizeWatermarkText } from "./watermark";
 import {
   buildArguments,
   buildAudioArguments,
@@ -304,7 +305,7 @@ async function runExport(request: ExportRequest): Promise<ResultPayload> {
   const cleanupFiles = new Set<string>([inputName, outputName, fallbackOutputName, paletteName]);
 
   // drawtext needs a font file; FFmpeg.wasm has no system fonts. Every video
-  // export carries the BD Cut Studio watermark, even without user captions.
+  // export may carry the creator's watermark in the top-left corner.
   if (!isAudioFormat(recipe.format)) {
     cleanupFiles.add(TEXT_FONT_FILE);
     await ffmpeg.writeFile(TEXT_FONT_FILE, (await loadTextFont()).slice(), { signal: activeExportAbortController?.signal });
@@ -313,6 +314,13 @@ async function runExport(request: ExportRequest): Promise<ResultPayload> {
       if (!font?.ffmpegFile || !font.url || cleanupFiles.has(font.ffmpegFile)) continue;
       cleanupFiles.add(font.ffmpegFile);
       await ffmpeg.writeFile(font.ffmpegFile, (await loadFont(font.url)).slice(), { signal: activeExportAbortController?.signal });
+    }
+    if (sanitizeWatermarkText(recipe.watermarkText)) {
+      const font = resolveWatermarkFont(recipe.watermarkFont);
+      if (font.ffmpegFile && font.url && !cleanupFiles.has(font.ffmpegFile)) {
+        cleanupFiles.add(font.ffmpegFile);
+        await ffmpeg.writeFile(font.ffmpegFile, (await loadFont(font.url)).slice(), { signal: activeExportAbortController?.signal });
+      }
     }
   }
 

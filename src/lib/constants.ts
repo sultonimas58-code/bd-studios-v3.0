@@ -30,5 +30,7 @@ export const DEFAULT_RECIPE: EditRecipe = {
   upscaleEnhancement: false,
   normalizeAudio: false,
   textOverlays: [],
+  watermarkText: "",
+  watermarkFont: "Geist",
   version: RECIPE_VERSION,
 };

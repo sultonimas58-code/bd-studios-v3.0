@@ -96,15 +96,32 @@ describe("buildArguments", () => {
     expect(valuesOf(args, "-af")[0]).toContain("volume=1.50");
   });
 
-  it("adds a small white semi-transparent BD Studio watermark to every video format", () => {
+  it("adds the creator's watermark in the top-left corner to every video format", () => {
     for (const format of ["mp4", "webm", "mkv"] as const) {
-      const filter = valuesOf(buildArguments(opts({ format })), "-vf")[0]!;
+      const filter = valuesOf(buildArguments(opts({ format, recipe: recipe({ watermarkText: "BD Studio" }) })), "-vf")[0]!;
       expect(filter).toContain("text='BD Studio'");
       expect(filter).toContain("fontsize=14");
       expect(filter).toContain("fontcolor=white@0.65");
       expect(filter).not.toContain("borderw=");
       expect(filter).toContain("x=26:y=14");
+      expect(filter).toContain("fontfile=reframe-text.ttf");
     }
+  });
+
+  it("burns no watermark when the text is empty", () => {
+    for (const format of ["mp4", "webm", "mkv"] as const) {
+      const filter = valuesOf(buildArguments(opts({ format })), "-vf")[0]!;
+      expect(filter).not.toContain("drawtext");
+    }
+  });
+
+  it("uses the chosen watermark font and escapes its text", () => {
+    const filter = valuesOf(
+      buildArguments(opts({ recipe: recipe({ watermarkText: "It's 50%: mine", watermarkFont: "DejaVu Serif" }) })),
+      "-vf",
+    )[0]!;
+    expect(filter).toContain("fontfile=bd-dejavu-serif.ttf");
+    expect(filter).toContain("text='It\\'s 50%%\\: mine'");
   });
 
   it("always bounds output duration when it is known, and omits it when not", () => {
@@ -247,7 +264,7 @@ describe("buildAudioArguments (sound only)", () => {
 describe("buildGifArguments", () => {
   const gif = (threads: number, overrides: Partial<EditRecipe> = {}) =>
     buildGifArguments({
-      recipe: recipe({ format: "gif", ...overrides }),
+      recipe: recipe({ format: "gif", watermarkText: "BD Studio", ...overrides }),
       inputName: "in.mp4",
       paletteName: "palette.png",
       outputName: "out.gif",

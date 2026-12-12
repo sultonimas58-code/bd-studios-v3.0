@@ -40,6 +40,8 @@ function sampleEdit(): EditState {
       trimStart: 3,
       trimEnd: 20,
       rotate: 90,
+      watermarkText: "BD Studio",
+      watermarkFont: "Geist",
       brightness: 0.2,
       format: "webm",
       textOverlays: [overlay],

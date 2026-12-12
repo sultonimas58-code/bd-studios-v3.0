@@ -35,7 +35,7 @@ interface Props {
   selectedTextId: string | null;
   onSelectText: (id: string | null) => void;
   onUpdateText: (id: string, updates: Partial<TextOverlay>) => void;
-  onAddText: () => void;
+  onAddText: (track?: number) => void;
   hasImageOverlay: boolean;
   onOpenOverlay: () => void;
   hasMusic: boolean;
@@ -55,6 +55,7 @@ interface Props {
 }
 
 const FRAME_COUNT = 8;
+const FREE_TRACKS = [0, 1, 2] as const;
 const MIN_SPAN = 0.2; // seconds; shortest text clip
 
 /** Extracts evenly spaced frames from the clip for the filmstrip. */
@@ -256,7 +257,7 @@ export default function EditorTimeline({
           <Scissors size={13} aria-hidden="true" /> {text("Timeline", "Timeline")}
         </span>
         <div className="bd-timeline-actions">
-          <button type="button" className="bd-timeline-add" onClick={onAddText}>
+          <button type="button" className="bd-timeline-add" onClick={() => onAddText()}>
             <Plus size={13} aria-hidden="true" /> {text("Tambah teks", "Add text")}
           </button>
           <button
@@ -274,9 +275,9 @@ export default function EditorTimeline({
 
       <div className="bd-timeline-body">
         <div className="bd-timeline-labels" aria-hidden="true">
-          <span>{text("Teks", "Text")}</span>
-          <span>{text("Gambar", "Image")}</span>
-          <span>{text("Audio", "Audio")}</span>
+          {FREE_TRACKS.map((track) => (
+            <span key={track}>{text(`Lapis ${track + 1}`, `Layer ${track + 1}`)}</span>
+          ))}
           <span>{text("Video", "Video")}</span>
         </div>
 
@@ -289,124 +290,136 @@ export default function EditorTimeline({
             applyDrag(event.clientX);
           }}
         >
-          {/* Text track: one draggable bar per text item. */}
-          <div className="bd-track bd-track-text" role="group" aria-label={text("Track teks", "Text track")}>
-            {texts.length === 0 && (
-              <button type="button" className="bd-track-empty" onClick={onAddText}>
-                <Plus size={12} aria-hidden="true" /> {text("Tambah teks", "Add text")}
-              </button>
-            )}
-            {texts.map((overlay) => {
-              const start = overlay.start ?? 0;
-              const stop = overlay.end ?? total;
-              const selected = overlay.id === selectedTextId;
-              return (
-                <div
-                  key={overlay.id}
-                  className={cn("bd-clip bd-clip-text", selected && "is-selected")}
-                  style={barStyle(start, stop)}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={text(
-                    `Teks “${overlay.text}” dari ${formatDuration(start)} sampai ${formatDuration(stop)}`,
-                    `Text “${overlay.text}” from ${formatDuration(start)} to ${formatDuration(stop)}`
-                  )}
-                  onPointerDown={(event) => {
-                    event.stopPropagation();
-                    onSelectText(overlay.id);
-                    setDrag({
-                      kind: "text-move",
-                      id: overlay.id,
-                      origStart: start,
-                      origEnd: stop,
-                      originTime: timeFromClientX(event.clientX),
-                    });
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onSelectText(overlay.id);
-                    }
-                    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                      const delta = event.key === "ArrowRight" ? 0.1 : -0.1;
-                      const span = stop - start;
-                      const nextStart = Math.min(Math.max(start + delta, 0), Math.max(total - span, 0));
-                      onUpdateText(overlay.id, {
-                        start: Math.round(nextStart * 10) / 10,
-                        end: Math.round((nextStart + span) * 10) / 10,
-                      });
-                    }
-                  }}
-                >
-                  <Type size={11} aria-hidden="true" />
-                  <span className="bd-clip-label">{overlay.text || text("(kosong)", "(empty)")}</span>
-                  <span
-                    className="bd-clip-handle is-start"
-                    role="presentation"
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                      onSelectText(overlay.id);
-                      setDrag({
-                        kind: "text-start",
-                        id: overlay.id,
-                        origStart: start,
-                        origEnd: stop,
-                        originTime: start,
-                      });
-                    }}
-                  />
-                  <span
-                    className="bd-clip-handle is-end"
-                    role="presentation"
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                      onSelectText(overlay.id);
-                      setDrag({
-                        kind: "text-end",
-                        id: overlay.id,
-                        origStart: start,
-                        origEnd: stop,
-                        originTime: stop,
-                      });
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Image overlay track: one bar for the whole clip. */}
-          <div className="bd-track bd-track-overlay" role="group" aria-label={text("Track overlay gambar", "Image overlay track")}>
-            {hasImageOverlay ? (
-              <button
-                type="button"
-                className="bd-clip bd-clip-overlay"
-                style={barStyle(0, total)}
-                onClick={onOpenOverlay}
+          {/* Three free layers above the video: any mix of text, image and music. */}
+          {FREE_TRACKS.map((track) => {
+            const trackTexts = texts.filter((overlay) => (overlay.track ?? 0) === track);
+            return (
+              <div
+                key={track}
+                className="bd-track bd-track-free"
+                role="group"
+                aria-label={text(`Lapisan ${track + 1}`, `Layer ${track + 1}`)}
+                onPointerDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  setDrag({ kind: "seek" });
+                  applyDrag(event.clientX);
+                }}
               >
-                <ImageIcon size={11} aria-hidden="true" />
-                <span className="bd-clip-label">{text("Overlay gambar", "Image overlay")}</span>
-              </button>
-            ) : (
-              <button type="button" className="bd-track-empty" onClick={onOpenOverlay}>
-                <ImageIcon size={12} aria-hidden="true" /> {text("Tambah gambar", "Add image")}
-              </button>
-            )}
-          </div>
+                {trackTexts.map((overlay) => {
+                  const start = overlay.start ?? 0;
+                  const stop = overlay.end ?? total;
+                  const selected = overlay.id === selectedTextId;
+                  return (
+                    <div
+                      key={overlay.id}
+                      className={cn("bd-clip bd-clip-text", selected && "is-selected")}
+                      style={barStyle(start, stop)}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={text(
+                        `Teks “${overlay.text}” dari ${formatDuration(start)} sampai ${formatDuration(stop)}`,
+                        `Text “${overlay.text}” from ${formatDuration(start)} to ${formatDuration(stop)}`
+                      )}
+                      onPointerDown={(event) => {
+                        event.stopPropagation();
+                        onSelectText(overlay.id);
+                        setDrag({
+                          kind: "text-move",
+                          id: overlay.id,
+                          origStart: start,
+                          origEnd: stop,
+                          originTime: timeFromClientX(event.clientX),
+                        });
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          onSelectText(overlay.id);
+                        }
+                        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                          const delta = event.key === "ArrowRight" ? 0.1 : -0.1;
+                          const span = stop - start;
+                          const nextStart = Math.min(Math.max(start + delta, 0), Math.max(total - span, 0));
+                          onUpdateText(overlay.id, {
+                            start: Math.round(nextStart * 10) / 10,
+                            end: Math.round((nextStart + span) * 10) / 10,
+                          });
+                        }
+                      }}
+                    >
+                      <Type size={11} aria-hidden="true" />
+                      <span className="bd-clip-label">{overlay.text || text("(kosong)", "(empty)")}</span>
+                      <span
+                        className="bd-clip-handle is-start"
+                        role="presentation"
+                        onPointerDown={(event) => {
+                          event.stopPropagation();
+                          onSelectText(overlay.id);
+                          setDrag({
+                            kind: "text-start",
+                            id: overlay.id,
+                            origStart: start,
+                            origEnd: stop,
+                            originTime: start,
+                          });
+                        }}
+                      />
+                      <span
+                        className="bd-clip-handle is-end"
+                        role="presentation"
+                        onPointerDown={(event) => {
+                          event.stopPropagation();
+                          onSelectText(overlay.id);
+                          setDrag({
+                            kind: "text-end",
+                            id: overlay.id,
+                            origStart: start,
+                            origEnd: stop,
+                            originTime: stop,
+                          });
+                        }}
+                      />
+                    </div>
+                  );
+                })}
 
-          {/* Audio track: soundtrack bar, or a shortcut to add music. */}
-          <div className="bd-track bd-track-audio" role="group" aria-label={text("Track audio", "Audio track")}>
-            {hasMusic ? (
-              <button type="button" className="bd-clip bd-clip-audio" style={barStyle(0, total)} onClick={onOpenAudio}>
-                <AudioLines size={11} aria-hidden="true" />
-                <span className="bd-clip-label">{musicName || text("Soundtrack", "Soundtrack")}</span>
-              </button>
-            ) : (
-              <button type="button" className="bd-track-empty" onClick={onOpenAudio}>
-                <Music size={12} aria-hidden="true" /> {text("Tambah musik", "Add music")}
-              </button>
-            )}
-          </div>
+                {track === 1 &&
+                  (hasImageOverlay ? (
+                    <button
+                      type="button"
+                      className="bd-clip bd-clip-overlay"
+                      style={barStyle(0, total)}
+                      onClick={onOpenOverlay}
+                    >
+                      <ImageIcon size={11} aria-hidden="true" />
+                      <span className="bd-clip-label">{text("Overlay gambar", "Image overlay")}</span>
+                    </button>
+                  ) : (
+                    <button type="button" className="bd-track-empty" onClick={onOpenOverlay}>
+                      <ImageIcon size={12} aria-hidden="true" /> {text("Gambar", "Image")}
+                    </button>
+                  ))}
+
+                {track === 2 &&
+                  (hasMusic ? (
+                    <button type="button" className="bd-clip bd-clip-audio" style={barStyle(0, total)} onClick={onOpenAudio}>
+                      <AudioLines size={11} aria-hidden="true" />
+                      <span className="bd-clip-label">{musicName || text("Soundtrack", "Soundtrack")}</span>
+                    </button>
+                  ) : (
+                    <button type="button" className="bd-track-empty" onClick={onOpenAudio}>
+                      <Music size={12} aria-hidden="true" /> {text("Musik", "Music")}
+                    </button>
+                  ))}
+
+                {trackTexts.length === 0 && track === 0 && (
+                  <button type="button" className="bd-track-empty" onClick={() => onAddText(track)}>
+                    <Plus size={12} aria-hidden="true" /> {text("Teks di sini", "Text here")}
+                  </button>
+                )}
+              </div>
+            );
+          })}
 
           {/* Video track: one block per clip once there are several. */}
           {multi ? (

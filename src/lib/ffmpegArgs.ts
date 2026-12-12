@@ -2,6 +2,7 @@ import { EditRecipe, BackgroundMusicOptions, ImageOverlayOptions, OverlayPositio
 import { buildTextFilter, TEXT_FONT_FILE } from "./text-overlay";
 import { cropFilter } from "./crop";
 import { capTo1080p, getPresetById } from "./presets";
+import { escapeWatermarkText, resolveWatermarkFont, sanitizeWatermarkText } from "./watermark";
 
 // The FFmpeg command line for every export is built here and only here.
 // ffmpeg.worker.ts runs these commands; ffmpeg.ts re-exports the filter
@@ -132,11 +133,22 @@ export function assertFiniteArgs(args: string[]): string[] {
   return args;
 }
 
-export function buildBrandWatermarkFilter(targetW: number, targetH: number): string {
+/**
+ * Optional creator watermark in the top-left corner. The creator types the
+ * text and picks a bundled font; an empty text means no watermark at all.
+ */
+export function buildBrandWatermarkFilter(
+  recipe: Pick<EditRecipe, "watermarkText" | "watermarkFont">,
+  targetW: number,
+  targetH: number,
+): string | null {
+  const text = sanitizeWatermarkText(recipe.watermarkText);
+  if (!text) return null;
+  const font = resolveWatermarkFont(recipe.watermarkFont);
   const fontSize = Math.max(12, Math.min(32, Math.round(targetH * 0.02)));
   const padX = Math.max(12, Math.round(targetW * 0.02));
   const padY = Math.max(10, Math.round(targetH * 0.02));
-  return `drawtext=fontfile=${TEXT_FONT_FILE}:text='BD Studio':x=${padX}:y=${padY}:fontsize=${fontSize}:fontcolor=white@0.65:fix_bounds=1`;
+  return `drawtext=fontfile=${font.ffmpegFile}:text='${escapeWatermarkText(text)}':x=${padX}:y=${padY}:fontsize=${fontSize}:fontcolor=white@0.65:fix_bounds=1`;
 }
 
 const SUPPORTED_ANIMATIONS = new Set(["none", "fade-in", "fade-out"]);
@@ -175,7 +187,8 @@ function buildVideoDecorations(recipe: EditRecipe, targetW: number, targetH: num
     const text = buildTextFilter(overlay, targetW, targetH, timing);
     if (text) filters.push(text);
   }
-  filters.push(buildBrandWatermarkFilter(targetW, targetH));
+  const watermark = buildBrandWatermarkFilter(recipe, targetW, targetH);
+  if (watermark) filters.push(watermark);
   return filters;
 }
 
@@ -755,9 +768,10 @@ export function buildJoinArguments({ inputs, width, height, fps, outputName, thr
     segments.push(`[a${i}]`);
   });
   parts.push(`${segments.join("")}concat=n=${inputs.length}:v=1:a=${withAudio ? 1 : 0}${withAudio ? "[v][a]" : "[v]"}`);
-  parts.push(`[v]${buildBrandWatermarkFilter(w, h)}[vwm]`);
 
-  args.push("-filter_complex", parts.join(";"), "-map", "[vwm]");
+  // The merge is only an intermediate step: the watermark and captions are
+  // applied once by the final export, never baked into the stitched file.
+  args.push("-filter_complex", parts.join(";"), "-map", "[v]");
   if (withAudio) args.push("-map", "[a]");
   args.push("-c:v", "libx264", "-crf", "18", "-preset", "ultrafast", "-pix_fmt", "yuv420p");
   if (withAudio) args.push("-c:a", "aac", "-b:a", "192k");

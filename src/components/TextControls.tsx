@@ -137,7 +137,12 @@ export default function TextControls({
    * Adds a new text overlay to the recipe.
    */
   const handleAddText = () => {
-    const newOverlay = createDefaultTextOverlay();
+    const busy = new Set(
+      textOverlays
+        .filter((item) => (item.start ?? 0) <= 0 && (item.end ?? Number.POSITIVE_INFINITY) > 0)
+        .map((item) => item.track ?? 0)
+    );
+    const newOverlay = { ...createDefaultTextOverlay(), track: [0, 1, 2].find((track) => !busy.has(track)) ?? 0 };
     const updatedOverlays = [...textOverlays, newOverlay];
     onChange({ textOverlays: updatedOverlays });
     onSelectText(newOverlay.id);
