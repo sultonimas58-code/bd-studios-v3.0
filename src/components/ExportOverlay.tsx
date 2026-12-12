@@ -53,6 +53,46 @@ export default function ExportOverlay({ status, progress, exportStartedAt, onCan
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const focusAnchorRef = useRef<HTMLDivElement | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
+  // Export runs in a worker, so the panel can shrink into a floating chip and
+  // the user keeps editing while the file is produced in the background.
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (!visible) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCollapsed(false);
+    }
+  }, [visible]);
+
+  // Keep the screen awake while encoding; Android suspends a dimmed WebView.
+  useEffect(() => {
+    if (!visible) return;
+    let sentinel: WakeLockSentinel | null = null;
+    let cancelled = false;
+    const request = async () => {
+      try {
+        if (!("wakeLock" in navigator)) return;
+        const lock = await navigator.wakeLock.request("screen");
+        if (cancelled) {
+          void lock.release();
+          return;
+        }
+        sentinel = lock;
+      } catch {
+        // Not critical: the export still runs, the screen just may sleep.
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && !sentinel) void request();
+    };
+    void request();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      sentinel?.release().catch(() => {});
+    };
+  }, [visible]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -60,8 +100,10 @@ export default function ExportOverlay({ status, progress, exportStartedAt, onCan
     }
   }, [onCancel]);
 
+  const expanded = visible && !collapsed;
+
   useEffect(() => {
-    if (visible) {
+    if (expanded) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
@@ -69,16 +111,16 @@ export default function ExportOverlay({ status, progress, exportStartedAt, onCan
     return () => {
       document.body.style.overflow = "";
     };
-  }, [visible]);
+  }, [expanded]);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!expanded) return;
     window.addEventListener("keydown", handleKeyDown);
     previousFocusRef.current = document.activeElement as HTMLElement;
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [visible, handleKeyDown]);
+  }, [expanded, handleKeyDown]);
 
   useEffect(() => {
     if (!visible && previousFocusRef.current) {
@@ -107,9 +149,39 @@ export default function ExportOverlay({ status, progress, exportStartedAt, onCan
   if (!visible) return null;
 
   const isLoading = status === "loading-engine";
-  const clamped = Math.max(0, Math.min(100, progress));
+  const clampedProgress = Math.max(0, Math.min(100, progress));
+  const clamped = clampedProgress;
   const remainingMs = estimateRemainingMs(clamped, elapsedMs);
   const timeText = `${formatElapsed(elapsedMs)} elapsed${remainingMs === null ? "" : `, ${formatRemaining(remainingMs)}`}`;
+
+  if (collapsed) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-50 flex justify-center px-3"
+      >
+        <div className="panel flex w-full max-w-md items-center gap-3 px-4 py-3 shadow-[var(--shadow-overlay)]">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-[var(--text)]">
+              {isLoading
+                ? text("Memuat mesin video…", "Loading the video engine…")
+                : text(`Mengekspor ${clamped}%`, `Exporting ${clamped}%`)}
+            </p>
+            <div className={isLoading ? "progress-track progress-indeterminate mt-2" : "progress-track mt-2"} aria-hidden="true">
+              <div className="progress-fill" style={isLoading ? undefined : { transform: `scaleX(${clamped / 100})` }} />
+            </div>
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCollapsed(false)}>
+            {text("Lihat", "View")}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCancel?.()}>
+            {text("Batal", "Cancel")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <FocusTrap
@@ -142,7 +214,7 @@ export default function ExportOverlay({ status, progress, exportStartedAt, onCan
           <p id="export-overlay-desc" className="mt-2 text-sm leading-6 text-[var(--muted)]">
             {isLoading
               ? text("Mengunduh FFmpeg (sekitar 30 MB) saat pertama kali. Berikutnya dimuat dari cache perangkat.", "Downloading FFmpeg (about 30 MB) the first time. After that it loads from your browser cache.")
-              : text("Video diproses di perangkat ini. Jangan tutup aplikasi sampai selesai.", "Your video is processed on this device. Keep this tab open until it finishes.")}
+              : text("Video diproses di perangkat ini. Anda boleh menyembunyikan panel ini dan lanjut mengedit; layar dijaga tetap menyala.", "Your video is processed on this device. Hide this panel and keep editing if you like; the screen is kept awake.")}
           </p>
           <p role="status" className="callout callout-warning mt-3 text-sm leading-6">
             {text(
@@ -209,13 +281,18 @@ export default function ExportOverlay({ status, progress, exportStartedAt, onCan
             </dl>
           )}
 
-          <div className="mt-6 flex items-center justify-between gap-3">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-[var(--muted)]">
               <kbd className="kbd">Esc</kbd> {text("untuk batal", "to cancel")}
             </span>
-            <button type="button" onClick={() => onCancel?.()} className="btn btn-secondary">
-              {text("Batalkan render", "Cancel export")}
-            </button>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setCollapsed(true)} className="btn btn-primary">
+                {text("Jalankan di latar belakang", "Run in background")}
+              </button>
+              <button type="button" onClick={() => onCancel?.()} className="btn btn-secondary">
+                {text("Batalkan render", "Cancel export")}
+              </button>
+            </div>
           </div>
 
           {!isLoading && <TipCarousel />}

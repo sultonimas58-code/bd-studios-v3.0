@@ -76,6 +76,8 @@ import {
   EDITOR_STATE_KEY,
 } from "@/lib/editorPersistence";
 import { saveSessionFile, loadSessionFile, clearSessionFile } from "@/lib/sessionDB";
+import { clearHistoryRecord, loadHistoryRecord, saveHistoryRecord } from "@/lib/historyRecord";
+import { isNativeAndroid } from "@/lib/nativeDownloads";
 import { resolveDuration } from "@/lib/mediaDuration";
 import { clearFrameCache } from "@/lib/frameCache";
 import { trackExportTools, trackFeature } from "@/lib/featureTelemetry";
@@ -83,9 +85,12 @@ import { clampCrop, isFullFrame, isValidCrop } from "@/lib/crop";
 
 const DEFAULT_TITLE = "BD Cut 3 — Editor Video BD Studios Blitar";
 const PROJECT_SAVE_DELAY_MS = 500;
-// BD Cut 3 web keeps edit state only in the active session. Manual project
-// export/import remains available when explicitly requested by the user.
-const LOCAL_PROJECT_PERSISTENCE_ENABLED = false;
+// The web edition keeps edit state only in the active session. The Android
+// app is allowed to remember the last project (settings, source copy and the
+// undo/redo stack) so reopening it continues exactly where the user stopped.
+function projectPersistenceEnabled(): boolean {
+  return isNativeAndroid();
+}
 /**
  * A cancel after this long without the progress percentage changing is
  * reported as stuck (export_cancelled.stuck): the user gave up on a hang.
@@ -529,12 +534,12 @@ export function useVideoEditor() {
     let saved: ProjectDocument | null = null;
     let baseline: EditState | null = null;
     try {
-      saved = LOCAL_PROJECT_PERSISTENCE_ENABLED ? loadProjectRecord(localStorage) : null;
+      saved = projectPersistenceEnabled() ? loadProjectRecord(localStorage) : null;
       // Genuinely needs an effect: localStorage is a browser-only API.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSoundOnCompletion(getStoredSoundPreference(localStorage));
 
-      const storedOverlay = LOCAL_PROJECT_PERSISTENCE_ENABLED ? loadOverlayState(localStorage, {}) : {};
+      const storedOverlay = projectPersistenceEnabled() ? loadOverlayState(localStorage, {}) : {};
       const imageOverlay = saved?.edit.imageOverlay ?? {
         position: storedOverlay.overlayPosition ?? DEFAULT_IMAGE_OVERLAY.position,
         size: storedOverlay.overlaySize ?? DEFAULT_IMAGE_OVERLAY.size,
@@ -583,7 +588,7 @@ export function useVideoEditor() {
         baseline = toEditState({ ...DEFAULT_RECIPE, ...updatedPatch }, imageOverlay);
       } else {
         baseline = toEditState(
-          LOCAL_PROJECT_PERSISTENCE_ENABLED
+          projectPersistenceEnabled()
             ? loadPersistedRecipe(localStorage, migratePersistedRecipe({ ...DEFAULT_RECIPE }))
             : { ...DEFAULT_RECIPE },
           imageOverlay
@@ -595,6 +600,17 @@ export function useVideoEditor() {
     if (baseline) {
       const restored = baseline;
       resetEdit(() => restored);
+      // Same source video and same restored snapshot: bring back undo/redo.
+      if (projectPersistenceEnabled() && saved?.source) {
+        try {
+          const storedHistory = loadHistoryRecord(localStorage, saved.source, restored);
+          if (storedHistory) {
+            dispatchHistory({ type: "hydrate", ...storedHistory });
+          }
+        } catch {
+          // ignore unreadable history
+        }
+      }
     }
 
     // Auto-restore the saved copy of the source video, if there is one.
@@ -604,7 +620,7 @@ export function useVideoEditor() {
         updateRecovery({ source: savedSource, origin: "session" });
       }
     };
-    (LOCAL_PROJECT_PERSISTENCE_ENABLED ? loadSessionFile() : Promise.resolve(null))
+    (projectPersistenceEnabled() ? loadSessionFile() : Promise.resolve(null))
       .then(async (savedFile) => {
         if (cancelled || userPickedFileRef.current) return;
         if (!savedFile) return missingSource();
@@ -656,7 +672,7 @@ export function useVideoEditor() {
 
   // URL mirroring is disabled in the web edition; explicit share links remain available.
   useEffect(() => {
-    if (typeof window === "undefined" || !LOCAL_PROJECT_PERSISTENCE_ENABLED) return;
+    if (typeof window === "undefined" || !projectPersistenceEnabled()) return;
     const timer = setTimeout(() => {
       try {
         const params = new URLSearchParams();
@@ -687,7 +703,7 @@ export function useVideoEditor() {
 
   // Persist recipe only in editions that explicitly enable browser history.
   useEffect(() => {
-    if (typeof window === "undefined" || !LOCAL_PROJECT_PERSISTENCE_ENABLED) return;
+    if (typeof window === "undefined" || !projectPersistenceEnabled()) return;
     const timer = setTimeout(() => {
       try {
         // Defaults need no record, and writing one would undo deleteSavedData().
@@ -786,7 +802,7 @@ export function useVideoEditor() {
         setVideoMetadata({ width, height, duration: dur });
         setFile(selectedFile);
         lastFailureRef.current = null;
-        if (LOCAL_PROJECT_PERSISTENCE_ENABLED) {
+        if (projectPersistenceEnabled()) {
           setStorageStatus((prev) => ({ ...prev, sourceCopy: "saving" }));
           saveSessionFile(selectedFile)
             .then(() => setStorageStatus((prev) => ({ ...prev, sourceCopy: "saved" })))
@@ -1098,6 +1114,7 @@ export function useVideoEditor() {
       clearProjectRecord(localStorage);
       localStorage.removeItem(RECIPE_STORAGE_KEY);
       localStorage.removeItem(LEGACY_SETTINGS_KEY);
+      clearHistoryRecord(localStorage);
       clearSessionFile().catch(console.error);
     } catch {
       // ignore
@@ -1148,7 +1165,7 @@ export function useVideoEditor() {
 
   // Persist the project only in editions that enable browser history.
   const flushProjectSave = useCallback(() => {
-    if (!LOCAL_PROJECT_PERSISTENCE_ENABLED) return;
+    if (!projectPersistenceEnabled()) return;
     const doc = pendingSaveRef.current;
     if (!doc) return;
     pendingSaveRef.current = null;
@@ -1165,15 +1182,29 @@ export function useVideoEditor() {
     );
   }, []);
 
+  // Save the undo/redo stack next to the project, debounced so slider drags
+  // don't hit storage on every pixel.
   useEffect(() => {
-    if (!LOCAL_PROJECT_PERSISTENCE_ENABLED || !currentSource) return;
+    if (typeof window === "undefined" || !projectPersistenceEnabled() || !currentSource) return;
+    const timer = setTimeout(() => {
+      try {
+        saveHistoryRecord(localStorage, history, currentSource);
+      } catch {
+        // ignore quota or private-mode errors
+      }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [history, currentSource]);
+
+  useEffect(() => {
+    if (!projectPersistenceEnabled() || !currentSource) return;
     pendingSaveRef.current = createProjectDocument(edit, currentSource, new Date());
     const timer = setTimeout(flushProjectSave, PROJECT_SAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [edit, currentSource, flushProjectSave]);
 
   useEffect(() => {
-    if (!LOCAL_PROJECT_PERSISTENCE_ENABLED || !currentSource) return;
+    if (!projectPersistenceEnabled() || !currentSource) return;
     try {
       persistOverlayState(localStorage, {
         overlayPosition: edit.imageOverlay.position,
@@ -1243,6 +1274,7 @@ export function useVideoEditor() {
   const discardRecovery = useCallback(() => {
     try {
       clearProjectRecord(localStorage);
+      clearHistoryRecord(localStorage);
     } catch {
       // ignore
     }
