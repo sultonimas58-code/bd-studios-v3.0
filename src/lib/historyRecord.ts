@@ -34,6 +34,25 @@ function stripTransient(edit: EditState): EditState {
  * `soundOnCompletion`, so the full recipe validator can't be used here.
  * Anything unreadable is discarded rather than restored.
  */
+/** `null` and `undefined` mean the same thing here, so drop both before comparing. */
+function cleanValue(value: unknown): unknown {
+  if (value === null) return undefined;
+  if (Array.isArray(value)) return value.map(cleanValue);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value)) {
+      const cleaned = cleanValue(val);
+      if (cleaned !== undefined) out[key] = cleaned;
+    }
+    return out;
+  }
+  return value;
+}
+
+function normalize(edit: EditState): EditState {
+  return cleanValue(JSON.parse(JSON.stringify(stripTransient(edit)))) as EditState;
+}
+
 function isValidEdit(value: unknown): value is EditState {
   if (!value || typeof value !== "object") return false;
   const edit = value as Partial<EditState>;
@@ -97,7 +116,7 @@ export function loadHistoryRecord(
     if (!Array.isArray(parsed.past) || !Array.isArray(parsed.future) || !isValidEdit(parsed.present)) {
       throw new Error("malformed history");
     }
-    if (!deepEqual(stripTransient(parsed.present), stripTransient(restored))) return null;
+    if (!deepEqual(normalize(parsed.present), normalize(restored))) return null;
     return {
       past: parsed.past.filter(isValidEdit).map(stripTransient).slice(-HISTORY_RECORD_LIMIT),
       present: stripTransient(parsed.present),

@@ -77,7 +77,6 @@ import {
 } from "@/lib/editorPersistence";
 import { saveSessionFile, loadSessionFile, clearSessionFile } from "@/lib/sessionDB";
 import { clearHistoryRecord, loadHistoryRecord, saveHistoryRecord } from "@/lib/historyRecord";
-import { isNativeAndroid } from "@/lib/nativeDownloads";
 import { resolveDuration } from "@/lib/mediaDuration";
 import { clearFrameCache } from "@/lib/frameCache";
 import { trackExportTools, trackFeature } from "@/lib/featureTelemetry";
@@ -85,11 +84,11 @@ import { clampCrop, isFullFrame, isValidCrop } from "@/lib/crop";
 
 const DEFAULT_TITLE = "BD Cut 3 — Editor Video BD Studios Blitar";
 const PROJECT_SAVE_DELAY_MS = 500;
-// The web edition keeps edit state only in the active session. The Android
-// app is allowed to remember the last project (settings, source copy and the
-// undo/redo stack) so reopening it continues exactly where the user stopped.
+// Both editions remember the last project (settings, source copy and the
+// undo/redo stack) so reopening the editor continues exactly where the user
+// stopped. Everything stays on the device: nothing is uploaded.
 function projectPersistenceEnabled(): boolean {
-  return isNativeAndroid();
+  return typeof window !== "undefined";
 }
 /**
  * A cancel after this long without the progress percentage changing is
@@ -146,9 +145,6 @@ function clearSavedEditorData() {
   clearSessionFile().catch(console.error);
   void clearFrameCache();
 }
-
-/** Mirrors recipe changes into the URL at most this often (slider drags fire per pixel). */
-const URL_SYNC_DEBOUNCE_MS = 250;
 
 /** User-facing message for a failed export; never echoes raw FFmpeg output. */
 export function describeExportError(err: unknown): string {
@@ -670,36 +666,8 @@ export function useVideoEditor() {
     return () => video.removeEventListener("loadeddata", report);
   }, [file]);
 
-  // URL mirroring is disabled in the web edition; explicit share links remain available.
-  useEffect(() => {
-    if (typeof window === "undefined" || !projectPersistenceEnabled()) return;
-    const timer = setTimeout(() => {
-      try {
-        const params = new URLSearchParams();
-        const recipeKeys = Object.keys(DEFAULT_RECIPE) as Array<keyof EditRecipe>;
-
-        recipeKeys.forEach((key) => {
-          const currentVal = recipe[key];
-          const defaultVal = DEFAULT_RECIPE[key];
-          // Lists such as textOverlays can't round-trip through a query string.
-          if (typeof defaultVal === "object" && defaultVal !== null) return;
-          if (currentVal !== defaultVal) {
-            params.set(key, currentVal === null ? "null" : String(currentVal));
-          }
-        });
-
-        const newQuery = params.toString();
-        const currentQuery = window.location.search.replace(/^\?/, "");
-        if (newQuery !== currentQuery) {
-          const newUrl = newQuery ? `${window.location.pathname}?${newQuery}` : window.location.pathname;
-          window.history.replaceState(null, "", newUrl);
-        }
-      } catch {
-        // ignore
-      }
-    }, URL_SYNC_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [recipe]);
+  // The address bar is never rewritten automatically: edits live in the
+  // saved project, and explicit share links are still read on load.
 
   // Persist recipe only in editions that explicitly enable browser history.
   useEffect(() => {
@@ -1183,16 +1151,37 @@ export function useVideoEditor() {
   }, []);
 
   // Save the undo/redo stack next to the project, debounced so slider drags
-  // don't hit storage on every pixel.
+  // don't hit storage on every pixel. A closing page flushes it immediately.
+  const latestHistoryRef = useRef(history);
+  useEffect(() => {
+    latestHistoryRef.current = history;
+  }, [history]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !projectPersistenceEnabled() || !currentSource) return;
+    const flushHistory = () => {
+      try {
+        saveHistoryRecord(localStorage, latestHistoryRef.current, currentSource);
+      } catch {
+        // ignore quota or private-mode errors
+      }
+    };
+    window.addEventListener("pagehide", flushHistory);
+    return () => {
+      window.removeEventListener("pagehide", flushHistory);
+      flushHistory();
+    };
+  }, [currentSource]);
+
   useEffect(() => {
     if (typeof window === "undefined" || !projectPersistenceEnabled() || !currentSource) return;
     const timer = setTimeout(() => {
       try {
-        saveHistoryRecord(localStorage, history, currentSource);
+        saveHistoryRecord(localStorage, latestHistoryRef.current, currentSource);
       } catch {
         // ignore quota or private-mode errors
       }
-    }, 800);
+    }, PROJECT_SAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [history, currentSource]);
 

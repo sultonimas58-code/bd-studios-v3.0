@@ -36,6 +36,7 @@ Not included, on purpose:
   - Discrete choices (preset, format, rotation, toggles, image overlay position) always get their own step, however fast they're clicked.
   - Adding or removing a text overlay is always its own step.
 - **When history resets.** Choosing a new video, restoring a session and deleting saved data each start a fresh history.
+- **Saved across sessions.** The last 40 steps are stored in `reframe:history` (same source video only) and restored when the project is reopened, in the web edition and the Android app alike.
 - **During export.** Undo and redo are disabled while an export runs. The running export has already taken its settings.
 - **Reset settings.** "Reset settings" and the `R` shortcut are now a single undoable step. They no longer delete saved data.
 
@@ -47,6 +48,7 @@ Not included, on purpose:
 |---|---|---|
 | `reframe:project` | localStorage | The current project document (below). Written 500 ms after the last edit while a video is open, and on `pagehide`. |
 | `reframe-session` / `files` / `currentVideo` | IndexedDB | One copy of the open source video, overwritten when a new video is chosen. Unchanged from before. |
+| `reframe:history` | localStorage | The undo/redo stack of the last session (up to 40 steps). Written 500 ms after the last edit and on `pagehide`; only restored when it matches the reopened project. |
 | `reframe:recipe`, `editorState`, `soundOnCompletion` | localStorage | Existing settings records, kept for compatibility. |
 
 The project record is stored in localStorage rather than IndexedDB because it is only a few KB and a synchronous write can be flushed reliably when the page is hidden.

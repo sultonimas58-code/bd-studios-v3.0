@@ -60,12 +60,12 @@ npm ci
 npm run android:apk
 ```
 
-Hasilnya ada di `android/app/build/outputs/apk/debug/app-debug.apk`. APK siap pasang tersedia di [releases/BD-Studios-v3.9.3-debug.apk](releases/BD-Studios-v3.9.3-debug.apk) (sekitar 50 MB, package `com.bdstudios.app`, ditandatangani sertifikat debug).
+Hasilnya ada di `android/app/build/outputs/apk/debug/app-debug.apk`. APK siap pasang tersedia di [releases/BD-Studios-v3.9.4-debug.apk](releases/BD-Studios-v3.9.4-debug.apk) (sekitar 50 MB, package `com.bdstudios.app`, ditandatangani sertifikat debug).
 
 SHA-256 APK:
 
 ```text
-bd554b7ff1ca8ebdf9d80f67c027af364e742d6a696418b51103489cadb54796
+d11343a1ad9e9f00052518a276141cc5201ba7cb9eecf15617d4c9a13f284c16
 ```
 
 Prasyarat JDK dan Android SDK, langkah build, plugin penyimpanan `MediaSaver`, serta pemecahan masalah dijelaskan di [docs/ANDROID_APK.md](docs/ANDROID_APK.md).
@@ -81,7 +81,7 @@ Core FFmpeg menggunakan lisensi GPL-2.0-or-later. Teks lisensi lengkap ada di `p
 Editor mencakup pemrosesan FFmpeg.wasm lokal, trim, gabung klip, crop/framing, ukuran dan format output, rotasi, penyesuaian gambar, teks dan overlay, musik/audio, kecepatan, preset ekspor, batch export, undo/redo, serta jalur Real-ESRGAN ONNX yang dipilih saat ekspor. Ketersediaan format dan performa bergantung pada dukungan codec, memori, dan kemampuan perangkat.
 Jalur ekspor AI saat ini masih eksperimental dan belum mempunyai kontrol denoise tersendiri atau validasi kualitas visual A/B; detailnya ada di `docs/AI_ENGINE.md`.
 
-Hasil render disediakan untuk diunduh langsung. Media dan project tidak disimpan oleh server; histori editing web hanya berlaku selama sesi aktif. Ekspor/import file project merupakan tindakan manual pengguna.
+Hasil render disediakan untuk diunduh langsung. Media dan project tidak pernah disimpan oleh server. Editor menyimpan proyek terakhir di perangkat saja — pengaturan, salinan video, dan histori undo — sehingga bisa dilanjutkan saat halaman dibuka kembali; tombol hapus data menghapus semuanya. Ekspor/import file project tetap tersedia sebagai tindakan manual.
 
 ## Lisensi dan atribusi
 

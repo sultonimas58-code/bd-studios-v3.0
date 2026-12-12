@@ -67,6 +67,18 @@ describe("history record", () => {
     expect(loadHistoryRecord(storage, source, withBrightness(base, 0.9))).toBeNull();
   });
 
+  it("treats a missing field and a null field as the same snapshot", () => {
+    const storage = memoryStorage();
+    saveHistoryRecord(
+      storage,
+      { past: [base], present: { ...base, recipe: { ...base.recipe, crop: null } }, future: [] },
+      source
+    );
+    const restored = { ...base, recipe: { ...base.recipe } } as EditState;
+    delete (restored.recipe as Partial<EditState["recipe"]>).crop;
+    expect(loadHistoryRecord(storage, source, restored)).not.toBeNull();
+  });
+
   it("bounds how many steps are kept", () => {
     const storage = memoryStorage();
     const past = Array.from({ length: HISTORY_RECORD_LIMIT + 20 }, (_, i) => withBrightness(base, i / 100));
