@@ -420,6 +420,7 @@ describe("ffmpeg.worker", () => {
     h.FakeFFmpeg.execImpl = async (args) => {
       const f = ffmpeg();
       const input = args[args.indexOf("-i") + 1]!;
+      if (args.includes("concat")) return 1; // stream copy refused: use the filter graph
       if (args.includes("0:a:0")) {
         // The probe: the log describes the streams; only the first clip has audio.
         f.listeners.log.forEach((fn) => fn({ message: "  Stream #0:0: Video: h264, yuv420p, 1280x720, 25 fps, 25 tbr" }));
@@ -458,6 +459,35 @@ describe("ffmpeg.worker", () => {
     expect(result.blob).toBeInstanceOf(Blob);
     expect(f.listeners.log.size).toBe(0);
     expect(f.listeners.progress.size).toBe(0);
+  });
+
+  it("stitches matching clips with stream copy instead of re-encoding", async () => {
+    await startWorker({ isolated: false });
+    send({ type: "load" });
+    await waitFor("ready");
+    h.FakeFFmpeg.execImpl = async (args) => {
+      const f = ffmpeg();
+      f.files.set(args.at(-1)!, new Uint8Array([9, 9, 9]));
+      return 0;
+    };
+    send({
+      type: "join",
+      id: "join2",
+      clips: [
+        { file: new File([new Uint8Array(4)], "one.mp4", { type: "video/mp4" }), duration: 3 },
+        { file: new File([new Uint8Array(4)], "two.mp4", { type: "video/mp4" }), duration: 2 },
+      ],
+      width: 1280,
+      height: 720,
+    });
+    await waitFor("result");
+    const f = ffmpeg();
+    const concat = f.execCalls.find((args) => args.includes("concat"))!;
+    expect(concat).toBeTruthy();
+    expect(concat.join(" ")).toContain("-c copy");
+    expect(f.execCalls.some((args) => args.includes("-filter_complex"))).toBe(false);
+    const result = posted.find((m) => m.type === "result")!;
+    expect(result).toMatchObject({ id: "join2", format: "mp4", width: 1280, height: 720 });
   });
 
   it("exports sound only as MP3, with no video encoder", async () => {

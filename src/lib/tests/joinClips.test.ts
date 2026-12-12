@@ -14,17 +14,13 @@ describe("joinProblem", () => {
   it("needs at least two clips and at most the limit", () => {
     expect(joinProblem([clip()])).toMatch(/at least one more/);
     expect(joinProblem([clip(), clip()])).toBeNull();
-    expect(joinProblem(Array.from({ length: MAX_JOIN_CLIPS + 1 }, () => clip()))).toMatch(/up to 40/);
+    expect(joinProblem(Array.from({ length: MAX_JOIN_CLIPS + 1 }, () => clip()))).toMatch(/up to 100/);
   });
 
-  it("refuses more than 1 GB in all", () => {
-    expect(joinProblem([clip({ size: 600 * 1024 ** 2 }), clip({ size: 500 * 1024 ** 2 })])).toMatch(/over 1 GB/);
-  });
-
-  it("allows at most three clips when any is larger than 1440p", () => {
+  it("no longer blocks large files or 4K clips by size", () => {
+    expect(joinProblem([clip({ size: 600 * 1024 ** 2 }), clip({ size: 500 * 1024 ** 2 })])).toBeNull();
     const uhd = clip({ width: 3840, height: 2160 });
-    expect(joinProblem([uhd, clip(), clip()])).toBeNull();
-    expect(joinProblem([uhd, clip(), clip(), clip()])).toMatch(/at most 3/);
+    expect(joinProblem([uhd, uhd, uhd, uhd])).toBeNull();
   });
 });
 

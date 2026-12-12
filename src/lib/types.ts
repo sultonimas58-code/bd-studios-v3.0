@@ -169,11 +169,12 @@ export interface MultiTrackEditorState {
   maxActiveTracks: number; // Phase 1: 2, future: unlimited
 }
 
+/** Hard ceiling only to catch nonsense; the device's memory decides what really fits. */
 export const MAX_FILE_SIZE =
-  2 * 1024 * 1024 * 1024;
+  32 * 1024 * 1024 * 1024;
 
 export const WARNING_FILE_SIZE =
-  500 * 1024 * 1024; // 500MB
+  1024 * 1024 * 1024; // 1 GB
 
 export function isValidRecipe(value: unknown): value is EditRecipe {
   if (!value || typeof value !== "object") return false;

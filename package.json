@@ -1,6 +1,6 @@
 {
   "name": "bd-cut-3-web",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "private": true,
   "packageManager": "npm@10.9.9",
   "engines": {

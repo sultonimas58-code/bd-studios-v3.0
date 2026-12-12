@@ -8,7 +8,7 @@ APK BD Studios memakai pola yang sama dengan BD Cut 2: aplikasi web Next.js di-*
 | --- | --- |
 | Nama aplikasi | BD Studios |
 | Application ID | `com.bdstudios.app` |
-| Versi | `3.5.0` (versionCode 37) |
+| Versi | `3.6.0` (versionCode 38) |
 | minSdk | 24 (Android 7.0) |
 | compileSdk / targetSdk | 36 |
 | Web directory | `out/` |
@@ -97,3 +97,17 @@ Setelah itu jalankan `npm run android:apk` lagi dan ganti berkas APK di `release
 - **Gradle kehabisan memori** — naikkan `org.gradle.jvmargs` di `android/gradle.properties` (proyek ini memakai `-Xmx4096m`).
 - **Halaman editor kosong setelah dibuka** — jalankan `npx cap sync android` setelah `npm run build`; jangan menyalin `out/` secara manual.
 - **Tombol unduh tidak menyimpan berkas** — pastikan APK dibangun dari sumber ini sehingga `MediaSaverPlugin` terdaftar di `MainActivity`; periksa juga folder `Downloads/BD Studios/`.
+
+## Rilis ke Google Play
+
+APK di folder `releases/` adalah build **debug** (sertifikat debug), cukup untuk uji coba tapi **tidak bisa** diunggah ke Play Store. Langkah rilis:
+
+1. Buat keystore rilis (simpan file dan kata sandinya dengan aman; kehilangannya berarti tidak bisa memperbarui aplikasi):
+   `keytool -genkeypair -v -keystore bdstudios-release.jks -alias bdstudios -keyalg RSA -keysize 2048 -validity 10000`
+2. Tambahkan ke `android/keystore.properties` (jangan commit):
+   `storeFile=../bdstudios-release.jks`, `storePassword=…`, `keyAlias=bdstudios`, `keyPassword=…`
+3. Tambahkan `signingConfigs.release` di `android/app/build.gradle` dan pakai pada `buildTypes.release`, lalu jalankan:
+   `./gradlew bundleRelease` — hasilnya `android/app/build/outputs/bundle/release/app-release.aab`.
+4. Unggah AAB tersebut ke Play Console, lengkapi kebijakan privasi, ikon, tangkapan layar, dan formulir keamanan data.
+
+Catatan teknis: pemrosesan video berjalan di FFmpeg.wasm di dalam WebView, sehingga memori WebView (bukan ukuran berkas) yang menjadi batas praktis. Untuk klip yang sangat besar, penggabungan memakai jalur *stream copy* (tanpa enkode ulang) sehingga selesai dalam hitungan detik; bila klip berbeda codec/ukuran, aplikasi otomatis beralih ke enkode ulang yang lebih lambat.

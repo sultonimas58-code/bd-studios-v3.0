@@ -732,7 +732,7 @@ export function useVideoEditor() {
 
     // LAYER 0: Size check
     if (selectedFile.size > MAX_FILE_SIZE) {
-      setError(`Validation Failed: File too large. Maximum size is 2GB.`);
+      setError(`Validation Failed: File too large. Maximum size is ${Math.round(MAX_FILE_SIZE / (1024 ** 3))}GB.`);
       setStatus("error");
       return;
     }

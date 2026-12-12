@@ -668,6 +668,42 @@ async function runJoin(request: JoinRequest): Promise<ResultPayload> {
     // font before running the concat/filter graph.
     await ffmpeg.writeFile(TEXT_FONT_FILE, (await loadTextFont()).slice(), { signal });
 
+    // Fast path: clips from the same phone/camera usually share codecs and
+    // resolution, so they can be stitched with stream copy — no re-encode,
+    // seconds instead of minutes. Falls back to the filter graph below when
+    // the demuxer refuses (mixed codecs, sizes or frame rates).
+    const listPath = `join_list_${sessionId}.txt`;
+    const list = sources.map((source) => `file '${JOIN_MOUNT}/${source.name}'`).join("\n");
+    await ffmpeg.writeFile(listPath, new TextEncoder().encode(`${list}\n`), { signal });
+    postMessage({ type: "progress", percent: 3 });
+    const copyCode = await ffmpeg.exec([
+      "-hide_banner",
+      "-y",
+      "-f", "concat",
+      "-safe", "0",
+      "-i", listPath,
+      "-c", "copy",
+      "-movflags", "+faststart",
+      outputName,
+    ]);
+    if (copyCode === 0) {
+      const copied = (await ffmpeg.readFile(outputName, undefined, { signal })) as Uint8Array;
+      if (copied.byteLength > 0) {
+        postMessage({ type: "progress", percent: 99 });
+        return {
+          type: "result",
+          id: sessionId,
+          data: copied.buffer as ArrayBuffer,
+          mimeType: "video/mp4",
+          size: copied.byteLength,
+          width: Math.floor(request.width / 2) * 2,
+          height: Math.floor(request.height / 2) * 2,
+          format: "mp4",
+        };
+      }
+    }
+    await removeFile(outputName).catch(() => {});
+
     // Which clips have sound, and the first clip's frame rate: a quick read
     // of each clip's first audio packet, whose log describes its streams.
     const inputs = [];
@@ -708,6 +744,7 @@ async function runJoin(request: JoinRequest): Promise<ResultPayload> {
     ffmpeg.off("progress", handleProgress);
     ffmpeg.off("log", handleLog);
     await removeFile(outputName);
+    await removeFile(`join_list_${sessionId}.txt`).catch(() => {});
     await removeFile(TEXT_FONT_FILE);
     await ffmpeg.unmount(JOIN_MOUNT).catch(() => {});
     await ffmpeg.deleteDir(JOIN_MOUNT).catch(() => {});
