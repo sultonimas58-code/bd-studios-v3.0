@@ -8,7 +8,6 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import { Capacitor } from "@capacitor/core";
 
 type Theme = "light" | "dark";
 type Contrast = "standard" | "more";
@@ -109,10 +108,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       }
     };
     contrastMq.addEventListener("change", contrastHandler);
-    // Android WebView gets cheaper, opaque surfaces instead of live blurs.
-    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
-      document.documentElement.dataset.androidWebview = "true";
-    }
     return () => {
       contrastMq.removeEventListener("change", contrastHandler);
     };

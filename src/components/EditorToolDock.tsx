@@ -12,6 +12,7 @@ import {
   Scissors,
   SlidersHorizontal,
   Sparkles,
+  Stamp,
   Type,
   Volume2,
   Gauge,
@@ -25,6 +26,7 @@ export const EDITOR_TOOL_ORDER = [
   "Filter",
   "Animasi",
   "Teks",
+  "Watermark",
   "Overlay",
   "Kecepatan",
   "Subtitle",
@@ -42,6 +44,7 @@ export type PanelTarget =
   | "audio"
   | "adjust"
   | "text"
+  | "watermark"
   | "overlay"
   | "subtitle"
   | "export"
@@ -64,6 +67,7 @@ const TOOLS: Tool[] = [
   { label: "Filter", icon: SlidersHorizontal, target: "adjust" },
   { label: "Animasi", icon: Sparkles, target: "animation" },
   { label: "Teks", icon: Type, target: "text" },
+  { label: "Watermark", icon: Stamp, target: "watermark" },
   { label: "Overlay", icon: Layers, target: "overlay" },
   { label: "Kecepatan", icon: Gauge, target: "audio" },
   { label: "Subtitle", icon: Captions, target: "subtitle" },
@@ -82,6 +86,7 @@ const TOOL_ENGLISH: Record<EditorToolLabel, string> = {
   Filter: "Filter",
   Animasi: "Animation",
   Teks: "Text",
+  Watermark: "Watermark",
   Overlay: "Overlay",
   Kecepatan: "Speed",
   Subtitle: "Subtitles",

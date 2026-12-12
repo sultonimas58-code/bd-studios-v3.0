@@ -54,6 +54,7 @@ import {
   ArrowLeft,
   Image as ImageIcon,
   ShieldCheck,
+  Stamp,
 } from "lucide-react";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import HistoryControls from "./HistoryControls";
@@ -369,6 +370,17 @@ export default function VideoEditor() {
   });
   const [activeTool, setActiveTool] = useState<EditorToolLabel | null>(null);
   const [previewTime, setPreviewTime] = useState(0);
+  // The preview reports time on every frame; syncing that into React state
+  // re-rendered the whole editor dozens of times a second. The playhead only
+  // needs a few updates per second to look smooth.
+  const lastTimeSyncRef = useRef(0);
+  const handlePreviewTime = useCallback((time: number) => {
+    const now = performance.now();
+    if (now - lastTimeSyncRef.current >= 100) {
+      lastTimeSyncRef.current = now;
+      setPreviewTime(time);
+    }
+  }, []);
   // Overlay settings are part of the undoable edit and the saved project
   // (useVideoEditor), so they aren't persisted separately here.
 
@@ -386,6 +398,7 @@ export default function VideoEditor() {
       Filter: "adjust",
       Animasi: "animation",
       Teks: "text",
+      Watermark: "watermark",
       Overlay: "overlay",
       Kecepatan: "audio",
       Subtitle: "subtitle",
@@ -632,7 +645,7 @@ export default function VideoEditor() {
                       onUpdateText={handleUpdateTextOverlay}
                       imageOverlay={overlayFile ? { file: overlayFile, position: overlayPosition, size: overlaySize, opacity: overlayOpacity, x: overlayX, y: overlayY } : null}
                       onImageOverlayPositionChange={setOverlayLocation}
-                      onTimeUpdate={setPreviewTime}
+                      onTimeUpdate={handlePreviewTime}
                       playlist={multiClip ? join.clips.map((clip) => clip.file) : null}
                       clipStarts={clipStarts}
                       seekRequest={seekRequest}
@@ -956,6 +969,21 @@ export default function VideoEditor() {
                 </AccordionSection>
 
                 <AccordionSection
+                  id="watermark"
+                  icon={<Stamp size={15} />}
+                  title={text("Watermark", "Watermark")}
+                  summary={
+                    (recipe.watermarkText ?? "").trim()
+                      ? text("Aktif", "On")
+                      : text("Tanpa watermark", "No watermark")
+                  }
+                  isOpen={openSections.watermark}
+                  onToggle={() => toggleSection("watermark")}
+                >
+                  <WatermarkControl recipe={recipe} onChange={updateRecipe} />
+                </AccordionSection>
+
+                <AccordionSection
                   id="audio"
                   icon={<Volume2 size={15} />}
                   title={text("Audio & kecepatan", "Audio & speed")}
@@ -1193,20 +1221,6 @@ export default function VideoEditor() {
                   </div>
                 </AccordionSection>
 
-                <AccordionSection
-                  id="watermark"
-                  icon={<Type size={15} />}
-                  title={text("Watermark", "Watermark")}
-                  summary={
-                    (recipe.watermarkText ?? "").trim()
-                      ? text("Aktif", "On")
-                      : text("Tanpa watermark", "No watermark")
-                  }
-                  isOpen={openSections.watermark}
-                  onToggle={() => toggleSection("watermark")}
-                >
-                  <WatermarkControl recipe={recipe} onChange={updateRecipe} />
-                </AccordionSection>
               </div>
 
               <div className="shrink-0 space-y-4 border-t border-[var(--border)] px-4 py-4">
