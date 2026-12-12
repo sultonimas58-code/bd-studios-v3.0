@@ -4,6 +4,7 @@ import { TextOverlay, EditRecipe } from "@/lib/types";
 import { useRef, useState, useCallback, useEffect, useMemo, type RefObject } from "react";
 import { getTextPixelPosition, getTextPercentPosition, isTextVisibleAt } from "@/lib/text-overlay";
 import { getFontFamily, ensureFontLoaded } from "@/utils/fontLoader";
+import { useLanguage } from "./LanguageProvider";
 
 interface DraggableTextOverlaysProps {
   recipe?: EditRecipe;
@@ -32,6 +33,7 @@ export default function DraggableTextOverlays({
   onUpdateText,
   onSelectText,
 }: DraggableTextOverlaysProps) {
+  const { text } = useLanguage();
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [activePointerId, setActivePointerId] = useState<number | null>(null);
@@ -340,7 +342,7 @@ export default function DraggableTextOverlays({
             }}
             data-testid="text-overlay"
             data-visible={visible}
-            aria-label={`Text overlay: ${overlay.text}`}
+            aria-label={text(`Overlay teks: ${overlay.text}`, `Text overlay: ${overlay.text}`)}
             aria-pressed={isSelected}
           >
             {editingId === overlay.id ? (

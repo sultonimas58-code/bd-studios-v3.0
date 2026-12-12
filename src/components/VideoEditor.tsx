@@ -67,6 +67,7 @@ import { useAppHeader } from "./AppHeader";
 import SubtitleControl from "./SubtitleControl";
 import EditorToolDock, { type EditorToolLabel, type PanelTarget } from "./EditorToolDock";
 import EditorTimeline from "./EditorTimeline";
+import { useLanguage } from "./LanguageProvider";
 
 /**
  * Collapsible tool section. The panel animates open and closed through grid
@@ -192,24 +193,25 @@ function SectionHead({
   );
 }
 
-const SHORTCUTS: { keys: string[]; label: string }[] = [
-  { keys: ["Space"], label: "Play / pause preview" },
-  { keys: ["⌘/Ctrl", "Enter"], label: "Export video" },
-  { keys: ["⌘/Ctrl", "Shift", "E"], label: "Export video" },
-  { keys: ["Esc"], label: "Cancel export" },
-  { keys: ["⌘/Ctrl", "Z"], label: "Undo" },
-  { keys: ["⌘/Ctrl", "Shift", "Z"], label: "Redo (or Ctrl Y)" },
-  { keys: ["I"], label: "Set trim start at playhead" },
-  { keys: ["O"], label: "Set trim end at playhead" },
-  { keys: ["M"], label: "Mute / unmute audio" },
-  { keys: ["1", "–", "9"], label: "Choose preset by position" },
-  { keys: ["R"], label: "Reset all settings" },
-  { keys: ["⌘/Ctrl", "O"], label: "Open a video" },
-  { keys: ["?"], label: "Show or hide this list" },
+const SHORTCUTS: { keys: string[]; label: string; english: string }[] = [
+  { keys: ["Space"], label: "Putar / jeda pratinjau", english: "Play / pause preview" },
+  { keys: ["⌘/Ctrl", "Enter"], label: "Ekspor video", english: "Export video" },
+  { keys: ["⌘/Ctrl", "Shift", "E"], label: "Ekspor video", english: "Export video" },
+  { keys: ["Esc"], label: "Batalkan ekspor", english: "Cancel export" },
+  { keys: ["⌘/Ctrl", "Z"], label: "Batalkan", english: "Undo" },
+  { keys: ["⌘/Ctrl", "Shift", "Z"], label: "Ulangi (atau Ctrl Y)", english: "Redo (or Ctrl Y)" },
+  { keys: ["I"], label: "Tandai awal potong di posisi playhead", english: "Set trim start at playhead" },
+  { keys: ["O"], label: "Tandai akhir potong di posisi playhead", english: "Set trim end at playhead" },
+  { keys: ["M"], label: "Bisukan / nyalakan audio", english: "Mute / unmute audio" },
+  { keys: ["1", "–", "9"], label: "Pilih preset berdasarkan urutan", english: "Choose preset by position" },
+  { keys: ["R"], label: "Atur ulang semua pengaturan", english: "Reset all settings" },
+  { keys: ["⌘/Ctrl", "O"], label: "Buka video", english: "Open a video" },
+  { keys: ["?"], label: "Tampilkan atau sembunyikan daftar ini", english: "Show or hide this list" },
 ];
 
 /** Collapsible list of keyboard shortcuts (also toggled with "?"). */
 function KeyboardShortcutsPanel({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const { text } = useLanguage();
   return (
     <div className="border-b border-[var(--border)]">
       <button
@@ -220,15 +222,15 @@ function KeyboardShortcutsPanel({ open, onToggle }: { open: boolean; onToggle: (
         className="group flex min-h-[46px] w-full items-center gap-2 px-1 py-2 text-left text-sm text-[var(--text-secondary)] transition-colors duration-fast hover:text-[var(--text)]"
       >
         <Keyboard size={15} aria-hidden="true" className="text-[var(--muted)] group-hover:text-[var(--text)]" />
-        <span className="flex-1">Keyboard shortcuts</span>
+        <span className="flex-1">{text("Pintasan keyboard", "Keyboard shortcuts")}</span>
         <kbd className="kbd">?</kbd>
       </button>
 
       {open && (
         <ul id="keyboard-shortcuts-list" className="enter grid gap-x-8 gap-y-2 px-1 pb-4 pt-1 sm:grid-cols-2" style={{ "--enter-delay": "0ms" } as React.CSSProperties}>
-          {SHORTCUTS.map(({ keys, label }) => (
+          {SHORTCUTS.map(({ keys, label, english }) => (
             <li key={label + keys.join()} className="flex items-center justify-between gap-3">
-              <span className="text-xs text-[var(--muted)]">{label}</span>
+              <span className="text-xs text-[var(--muted)]">{text(label, english)}</span>
               <span className="flex shrink-0 items-center gap-1">
                 {keys.map((k) =>
                   k === "–" ? (
@@ -250,11 +252,16 @@ function KeyboardShortcutsPanel({ open, onToggle }: { open: boolean; onToggle: (
   );
 }
 
-function qualityLabel(crf: number) {
-  return crf <= 21 ? "High" : crf <= 25 ? "Balanced" : "Small file";
+function qualityLabel(crf: number, text: (id: string, english: string) => string) {
+  return crf <= 21
+    ? text("Tinggi", "High")
+    : crf <= 25
+      ? text("Seimbang", "Balanced")
+      : text("Berkas kecil", "Small file");
 }
 
 export default function VideoEditor() {
+  const { text } = useLanguage();
   const {
     file,
     backgroundImageFile,
@@ -466,10 +473,10 @@ export default function VideoEditor() {
   }, [recipe.preset, recipe.customWidth, recipe.customHeight]);
 
   const cropSummary = useMemo(() => {
-    if (!recipe.crop || !videoMetadata) return "Custom";
+    if (!recipe.crop || !videoMetadata) return text("Kustom", "Custom");
     const { width, height } = cropPixels(recipe.crop, videoMetadata.width, videoMetadata.height);
     return `${width} × ${height}`;
-  }, [recipe.crop, videoMetadata]);
+  }, [recipe.crop, videoMetadata, text]);
 
   const output = useMemo(() => {
     const preset = getPresetById(recipe.preset);
@@ -482,17 +489,17 @@ export default function VideoEditor() {
     const audioOnly = isAudioFormat(recipe.format);
     const summary: ExportSummary = {
       format: recipe.format.toUpperCase(),
-      resolution: audioOnly ? "Sound only" : `${width} × ${height}`,
+      resolution: audioOnly ? text("Hanya suara", "Sound only") : `${width} × ${height}`,
       quality: audioOnly
         ? recipe.format === "mp3"
           ? "192 kb/s"
-          : "Uncompressed"
-        : `${qualityLabel(recipe.quality)} (CRF ${recipe.quality})`,
+          : text("Tidak terkompresi", "Uncompressed")
+        : `${qualityLabel(recipe.quality, text)} (CRF ${recipe.quality})`,
     };
     return {
       summary,
-      presetLabel: recipe.preset === "custom" ? "Custom" : (preset?.label ?? "Custom"),
-      framing: recipe.framing === "fit" ? "Fit" : "Fill",
+      presetLabel: recipe.preset === "custom" ? text("Kustom", "Custom") : (preset?.label ?? text("Kustom", "Custom")),
+      framing: recipe.framing === "fit" ? text("Pas", "Fit") : text("Isi", "Fill"),
     };
   }, [
     recipe.preset,
@@ -501,6 +508,7 @@ export default function VideoEditor() {
     recipe.format,
     recipe.quality,
     recipe.framing,
+    text,
   ]);
 
 
@@ -522,9 +530,9 @@ export default function VideoEditor() {
       />
 
       <div aria-live="polite" aria-atomic="true" className="sr-only">
-        {status === "exporting" && progress % 10 === 0 && `Exporting video: ${progress}%`}
-        {status === "done" && "Export complete. Video ready to download."}
-        {status === "error" && `Export failed: ${error}`}
+        {status === "exporting" && progress % 10 === 0 && text(`Mengekspor video: ${progress}%`, `Exporting video: ${progress}%`)}
+        {status === "done" && text("Ekspor selesai. Video siap diunduh.", "Export complete. Video ready to download.")}
+        {status === "error" && text(`Ekspor gagal: ${error}`, `Export failed: ${error}`)}
       </div>
 
       <div
@@ -536,10 +544,10 @@ export default function VideoEditor() {
         )}
       >
         <header className="mb-4 flex items-center gap-2">
-          <Link href="/" className="btn btn-ghost btn-sm" aria-label="Kembali ke Beranda" title="Kembali">
+          <Link href="/" className="btn btn-ghost btn-sm" aria-label={text("Kembali ke Beranda", "Back to Home")} title={text("Kembali", "Back")}>
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
-          <h1 className="text-base font-semibold sm:text-lg">Ruang Editor</h1>
+          <h1 className="text-base font-semibold sm:text-lg">{text("Ruang Editor", "Editor Workspace")}</h1>
         </header>
 
         <div className="grid grid-cols-1 gap-5 lg:items-start lg:gap-5">
@@ -551,7 +559,7 @@ export default function VideoEditor() {
             {/* No entrance on this section: it holds the primary action (and
                 the page's largest paint), so it is shown from the first frame. */}
             <section aria-labelledby="video-heading" className="space-y-4">
-              <SectionHead id="video-heading" marker="1" title="Source" visuallyHidden={!file} />
+              <SectionHead id="video-heading" marker="1" title={text("Sumber", "Source")} visuallyHidden={!file} />
               <FileUpload
                 onFileSelect={handleFileSelect}
                 currentFile={file}
@@ -602,7 +610,10 @@ export default function VideoEditor() {
             {file && file.size > 100 * 1024 * 1024 && (
               <p role="status" className="callout callout-warning text-xs">
                 <AlertTriangle size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--warning)]" />
-                Large file: export can take several minutes. Keep this tab in the foreground.
+                {text(
+                  "Berkas besar: ekspor bisa memakan beberapa menit. Biarkan tab ini tetap di depan.",
+                  "Large file: export can take several minutes. Keep this tab in the foreground."
+                )}
               </p>
             )}
 
@@ -611,13 +622,13 @@ export default function VideoEditor() {
                 <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--error)]" />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">
-                    {error.includes("Validation Failed") ? "This file can't be opened" : "Export didn't finish"}
+                    {error.includes("Validation Failed") ? text("Berkas ini tidak dapat dibuka", "This file can't be opened") : text("Ekspor tidak selesai", "Export didn't finish")}
                   </p>
                   <p className="mt-0.5 text-[var(--text-secondary)]">{error}</p>
                   {!error.includes("Validation Failed") && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button type="button" onClick={handleExport} className="btn btn-primary btn-sm">
-                        Retry export
+                        {text("Coba ekspor lagi", "Retry export")}
                       </button>
                     </div>
                   )}
@@ -651,16 +662,16 @@ export default function VideoEditor() {
                 )}
                 style={{ "--enter-delay": "120ms" } as React.CSSProperties}
               >
-                <SectionHead id="edit-heading" marker="2" title="Menu edit">
+                <SectionHead id="edit-heading" marker="2" title={text("Menu edit", "Edit menu")}>
                   <HistoryControls canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} />
                 </SectionHead>
                 <div className="divide-y divide-[var(--border)] border-b border-[var(--border)]">
                 <AccordionSection
                   id="join"
                   icon={<Combine size={15} />}
-                  title="Gabung video"
+                  title={text("Gabung video", "Join videos")}
                   summary={
-                    join.running ? "Joining…" : join.clips.length > 1 ? `${join.clips.length} clips` : "One clip"
+                    join.running ? text("Menggabungkan…", "Joining…") : join.clips.length > 1 ? `${join.clips.length} ${text("klip", "clips")}` : text("Satu klip", "One clip")
                   }
                   isOpen={openSections.join}
                   onToggle={() => toggleSection("join")}
@@ -671,11 +682,11 @@ export default function VideoEditor() {
                 <AccordionSection
                   id="trim"
                   icon={<Scissors size={15} />}
-                  title="Potong"
+                  title={text("Potong", "Trim")}
                   summary={
                     isTrimmed
                       ? `${formatDuration(recipe.trimStart)} – ${formatDuration(recipe.trimEnd ?? duration)}`
-                      : "Full length"
+                      : text("Durasi penuh", "Full length")
                   }
                   isOpen={openSections.trim}
                   onToggle={() => toggleSection("trim")}
@@ -693,8 +704,8 @@ export default function VideoEditor() {
                 <AccordionSection
                   id="crop"
                   icon={<Crop size={15} />}
-                  title="Crop / pangkas"
-                  summary={isFullFrame(recipe.crop) ? "None" : cropSummary}
+                  title={text("Crop / pangkas", "Crop")}
+                  summary={isFullFrame(recipe.crop) ? text("Tidak ada", "None") : cropSummary}
                   isOpen={openSections.crop}
                   onToggle={() => toggleSection("crop")}
                 >
@@ -711,7 +722,7 @@ export default function VideoEditor() {
                 <AccordionSection
                   id="rotation"
                   icon={<RotateCw size={15} />}
-                  title="Rotasi"
+                  title={text("Rotasi", "Rotate")}
                   summary={`${recipe.rotate}°`}
                   isOpen={openSections.rotation}
                   onToggle={() => toggleSection("rotation")}
@@ -722,8 +733,8 @@ export default function VideoEditor() {
                 <AccordionSection
                   id="mirror"
                   icon={<RotateCw size={15} />}
-                  title="Mirror"
-                  summary={recipe.mirror ? "Aktif" : "Mati"}
+                  title={text("Mirror", "Mirror")}
+                  summary={recipe.mirror ? text("Aktif", "On") : text("Mati", "Off")}
                   isOpen={openSections.mirror}
                   onToggle={() => toggleSection("mirror")}
                 >
@@ -733,16 +744,16 @@ export default function VideoEditor() {
                       checked={recipe.mirror}
                       onChange={(event) => updateRecipe({ mirror: event.target.checked })}
                     />
-                    <span>Balik klip secara horizontal</span>
+                    <span>{text("Balik klip secara horizontal", "Flip the clip horizontally")}</span>
                   </label>
-                  <p className="mt-2 text-xs text-[var(--muted)]">Berlaku pada video utama di preview dan hasil ekspor.</p>
+                  <p className="mt-2 text-xs text-[var(--muted)]">{text("Berlaku pada video utama di preview dan hasil ekspor.", "Applies to the main video in the preview and the export.")}</p>
                 </AccordionSection>
 
                 <AccordionSection
                   id="adjust"
                   icon={<SlidersHorizontal size={15} />}
-                  title="Atur warna"
-                  summary={hasAdjustments(recipe) ? "Modified" : "None"}
+                  title={text("Atur warna", "Adjust color")}
+                  summary={hasAdjustments(recipe) ? text("Diubah", "Modified") : text("Tidak ada", "None")}
                   isOpen={openSections.adjust}
                   onToggle={() => toggleSection("adjust")}
                 >
@@ -752,45 +763,45 @@ export default function VideoEditor() {
                 <AccordionSection
                   id="animation"
                   icon={<SlidersHorizontal size={15} />}
-                  title="Animasi klip"
-                  summary={recipe.animation === "none" ? "Tidak ada" : recipe.animation}
+                  title={text("Animasi klip", "Clip animation")}
+                  summary={recipe.animation === "none" ? text("Tidak ada", "None") : recipe.animation}
                   isOpen={openSections.animation}
                   onToggle={() => toggleSection("animation")}
                 >
                   <label className="grid gap-2 text-sm">
-                    <span>Pilih animasi untuk video utama</span>
+                    <span>{text("Pilih animasi untuk video utama", "Choose an animation for the main video")}</span>
                     <select
                       className="select w-full"
                       value={recipe.animation}
                       onChange={(event) => updateRecipe({ animation: event.target.value as typeof recipe.animation })}
                     >
-                      <option value="none">Tidak ada</option>
-                      <option value="fade-in">Fade in</option>
-                      <option value="fade-out">Fade out</option>
-                      <option value="zoom-in" disabled>Zoom in (belum tersedia untuk ekspor)</option>
-                      <option value="zoom-out" disabled>Zoom out (belum tersedia untuk ekspor)</option>
-                      <option value="swirl" disabled>Swirl (belum tersedia untuk ekspor)</option>
-                      <option value="slide-right" disabled>Geser kanan (belum tersedia untuk ekspor)</option>
+                      <option value="none">{text("Tidak ada", "None")}</option>
+                      <option value="fade-in">{text("Fade in", "Fade in")}</option>
+                      <option value="fade-out">{text("Fade out", "Fade out")}</option>
+                      <option value="zoom-in" disabled>{text("Zoom in (belum tersedia untuk ekspor)", "Zoom in (not yet available for export)")}</option>
+                      <option value="zoom-out" disabled>{text("Zoom out (belum tersedia untuk ekspor)", "Zoom out (not yet available for export)")}</option>
+                      <option value="swirl" disabled>{text("Swirl (belum tersedia untuk ekspor)", "Swirl (not yet available for export)")}</option>
+                      <option value="slide-right" disabled>{text("Geser kanan (belum tersedia untuk ekspor)", "Slide right (not yet available for export)")}</option>
                     </select>
                   </label>
-                  <p className="mt-2 text-xs text-[var(--muted)]">Fade in/out saat ini diterapkan ke klip video utama. Zoom, swirl, slide, serta animasi teks/overlay belum tersedia untuk ekspor.</p>
+                  <p className="mt-2 text-xs text-[var(--muted)]">{text("Fade in/out saat ini diterapkan ke klip video utama. Zoom, swirl, slide, serta animasi teks/overlay belum tersedia untuk ekspor.", "Fade in/out is currently applied to the main video clip. Zoom, swirl, slide, and text/overlay animations are not yet available for export.")}</p>
                 </AccordionSection>
 
                 <AccordionSection
                   id="background"
                   icon={<ImageIcon size={15} />}
-                  title="Latar belakang"
+                  title={text("Latar belakang", "Background")}
                   summary={backgroundImageFile?.name ?? recipe.backgroundColor.toUpperCase()}
                   isOpen={openSections.background}
                   onToggle={() => toggleSection("background")}
                 >
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-3 text-sm">
-                      <span>Warna latar</span>
+                      <span>{text("Warna latar", "Background color")}</span>
                       <input
                         type="color"
                         value={recipe.backgroundColor}
-                        aria-label="Warna latar belakang"
+                        aria-label={text("Warna latar belakang", "Background color")}
                         onChange={(event) => updateRecipe({ backgroundColor: event.target.value })}
                         className="h-9 w-12 cursor-pointer rounded border border-[var(--border)] bg-transparent p-1"
                       />
@@ -801,11 +812,11 @@ export default function VideoEditor() {
                       type="file"
                       accept="image/*"
                       className="sr-only"
-                      aria-label="Pilih gambar latar lokal"
+                      aria-label={text("Pilih gambar latar lokal", "Choose a local background image")}
                       onChange={(event) => setBackgroundImageFile(event.target.files?.[0] ?? null)}
                     />
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => backgroundFileInputRef.current?.click()}>
-                      Pilih gambar lokal
+                      {text("Pilih gambar lokal", "Choose local image")}
                     </button>
                     {backgroundImageFile && (
                       <button
@@ -816,18 +827,18 @@ export default function VideoEditor() {
                           if (backgroundFileInputRef.current) backgroundFileInputRef.current.value = "";
                         }}
                       >
-                        Hapus gambar
+                        {text("Hapus gambar", "Remove image")}
                       </button>
                     )}
                   </div>
-                  <p className="mt-2 text-xs text-[var(--muted)]">Gambar tetap di perangkat ini dan digunakan sebagai latar pada preview serta ekspor.</p>
+                  <p className="mt-2 text-xs text-[var(--muted)]">{text("Gambar tetap di perangkat ini dan digunakan sebagai latar pada preview serta ekspor.", "The image stays on this device and is used as the background in the preview and the export.")}</p>
                 </AccordionSection>
 
                 <AccordionSection
                   id="text"
                   icon={<Type size={15} />}
-                  title="Teks"
-                  summary={textCount > 0 ? `${textCount} ${textCount === 1 ? "layer" : "layers"}` : "None"}
+                  title={text("Teks", "Text")}
+                  summary={textCount > 0 ? `${textCount} ${textCount === 1 ? text("lapisan", "layer") : text("lapisan", "layers")}` : text("Tidak ada", "None")}
                   isOpen={openSections.text}
                   onToggle={() => toggleSection("text")}
                 >
@@ -845,8 +856,8 @@ export default function VideoEditor() {
                 <AccordionSection
                   id="audio"
                   icon={<Volume2 size={15} />}
-                  title="Audio & kecepatan"
-                  summary={`${recipe.speed}× · ${recipe.keepAudio ? (musicFile ? (replaceAudio ? "Soundtrack" : "Audio + track") : "Audio on") : "Muted"}`}
+                  title={text("Audio & kecepatan", "Audio & speed")}
+                  summary={`${recipe.speed}× · ${recipe.keepAudio ? (musicFile ? (replaceAudio ? text("Soundtrack", "Soundtrack") : text("Audio + trek", "Audio + track")) : text("Audio aktif", "Audio on")) : text("Dibisukan", "Muted")}`}
                   isOpen={openSections.audio}
                   onToggle={() => toggleSection("audio")}
                 >
@@ -871,8 +882,8 @@ export default function VideoEditor() {
                 <AccordionSection
                   id="playback"
                   icon={<RotateCw size={15} />}
-                  title="Playback"
-                  summary={recipe.reverse ? "Mundur" : "Maju"}
+                  title={text("Playback", "Playback")}
+                  summary={recipe.reverse ? text("Mundur", "Reverse") : text("Maju", "Forward")}
                   isOpen={openSections.playback}
                   onToggle={() => toggleSection("playback")}
                 >
@@ -882,16 +893,16 @@ export default function VideoEditor() {
                       checked={recipe.reverse}
                       onChange={(event) => updateRecipe({ reverse: event.target.checked })}
                     />
-                    <span>Putar klip secara terbalik</span>
+                    <span>{text("Putar klip secara terbalik", "Play the clip in reverse")}</span>
                   </label>
-                  <p className="mt-2 text-xs text-[var(--muted)]">Saat aktif, preview memakai tombol putar/jeda dan slider waktu khusus agar bisa dipause dan dicari mundur.</p>
+                  <p className="mt-2 text-xs text-[var(--muted)]">{text("Saat aktif, preview memakai tombol putar/jeda dan slider waktu khusus agar bisa dipause dan dicari mundur.", "When on, the preview uses dedicated play/pause buttons and a time slider so it can be paused and scrubbed backwards.")}</p>
                 </AccordionSection>
 
                 <AccordionSection
                   id="overlay"
                   icon={<Layers size={15} />}
-                  title="Overlay gambar"
-                  summary={overlayFile ? "1 image" : "None"}
+                  title={text("Overlay gambar", "Image overlay")}
+                  summary={overlayFile ? text("1 gambar", "1 image") : text("Tidak ada", "None")}
                   isOpen={openSections.overlay}
                   onToggle={() => toggleSection("overlay")}
                 >
@@ -911,8 +922,8 @@ export default function VideoEditor() {
                 <AccordionSection
                   id="subtitle"
                   icon={<Type size={15} />}
-                  title="Subtitle"
-                  summary={`${recipe.textOverlays.filter((layer) => layer.start !== undefined && layer.end !== undefined).length} cue`}
+                  title={text("Subtitle", "Subtitles")}
+                  summary={`${recipe.textOverlays.filter((layer) => layer.start !== undefined && layer.end !== undefined).length} ${text("cue", "cue")}`}
                   isOpen={openSections.subtitle}
                   onToggle={() => toggleSection("subtitle")}
                 >
@@ -926,13 +937,13 @@ export default function VideoEditor() {
                 <AccordionSection
                   id="batch"
                   icon={<Files size={15} />}
-                  title="Ekspor massal"
+                  title={text("Ekspor massal", "Batch export")}
                   summary={
                     batch.running
-                      ? "Exporting…"
+                      ? text("Mengekspor…", "Exporting…")
                       : batch.items.length > 0
-                        ? `${batch.items.length} video${batch.items.length === 1 ? "" : "s"}`
-                        : "Other videos"
+                        ? `${batch.items.length} ${batch.items.length === 1 ? text("video", "video") : text("video", "videos")}`
+                        : text("Video lain", "Other videos")
                   }
                   isOpen={openSections.batch}
                   onToggle={() => toggleSection("batch")}
@@ -978,7 +989,7 @@ export default function VideoEditor() {
                     </span>
                   )}
                   <h2 id="output-heading" className="text-xl leading-none">
-                    Pilihan Ekspor
+                    {text("Pilihan Ekspor", "Export options")}
                   </h2>
                 </div>
                 <div className="flex items-center gap-1">
@@ -986,17 +997,17 @@ export default function VideoEditor() {
                     type="button"
                     onClick={handleCopyLink}
                     className="btn btn-ghost btn-sm"
-                    title="Copy a link that reopens BD Cut Studio with these settings"
+                    title={text("Salin tautan yang membuka kembali BD Cut Studio dengan pengaturan ini", "Copy a link that reopens BD Cut Studio with these settings")}
                   >
                     {shareCopied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-                    {shareCopied ? "Copied" : "Copy settings link"}
+                    {shareCopied ? text("Tersalin", "Copied") : text("Salin tautan pengaturan", "Copy settings link")}
                   </button>
                 </div>
               </div>
 
               {!file && (
                 <p className="border-b border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)]">
-                  Open a video to choose its output size, format and quality.
+                  {text("Buka video untuk memilih ukuran, format, dan kualitas hasil.", "Open a video to choose its output size, format and quality.")}
                 </p>
               )}
 
@@ -1005,10 +1016,10 @@ export default function VideoEditor() {
                   id="profile"
                   revealOnOpen
                   icon={<Bookmark size={15} />}
-                  title="Profile"
+                  title={text("Profile", "Profile")}
                   summary={
                     [...BUILT_IN_PROFILES, ...exportProfiles.profiles].find((p) => profileMatches(recipe, p.settings))
-                      ?.name ?? "Custom settings"
+                      ?.name ?? text("Pengaturan kustom", "Custom settings")
                   }
                   isOpen={openSections.profile}
                   onToggle={() => toggleSection("profile")}
@@ -1045,14 +1056,14 @@ export default function VideoEditor() {
                   id="resize"
                   revealOnOpen
                   icon={<Layers size={15} />}
-                  title="Size and framing"
+                  title={text("Ukuran dan framing", "Size and framing")}
                   summary={`${output.presetLabel} · ${output.framing}`}
                   isOpen={openSections.resize}
                   onToggle={() => toggleSection("resize")}
                 >
                   {recommendedPreset && (
                     <p className="callout callout-info mb-3 px-3 py-2 text-xs">
-                      Suggested for this {recommendedPreset.label.replace(/\s/g, "")} video:{" "}
+                      {text(`Disarankan untuk video ${recommendedPreset.label.replace(/\s/g, "")} ini:`, `Suggested for this ${recommendedPreset.label.replace(/\s/g, "")} video:`)}{" "}
                       {(recommendedPreset.platform.split("·")[0] ?? "").trim()}
                     </p>
                   )}
@@ -1070,8 +1081,8 @@ export default function VideoEditor() {
                   id="export"
                   revealOnOpen
                   icon={<SlidersHorizontal size={15} />}
-                  title="Quality and processing"
-                  summary={qualityLabel(recipe.quality)}
+                  title={text("Kualitas dan pemrosesan", "Quality and processing")}
+                  summary={qualityLabel(recipe.quality, text)}
                   isOpen={openSections.export}
                   onToggle={() => toggleSection("export")}
                 >
@@ -1085,16 +1096,16 @@ export default function VideoEditor() {
                 {file && (
                   <dl className="grid grid-cols-3 divide-x divide-[var(--border)] text-xs lg:[@media(max-height:820px)]:hidden">
                     <div className="pr-3">
-                      <dt className="text-[var(--muted)]">Format</dt>
+                      <dt className="text-[var(--muted)]">{text("Format", "Format")}</dt>
                       <dd className="mt-0.5 font-medium">{output.summary.format}</dd>
                     </div>
                     <div className="px-3">
-                      <dt className="text-[var(--muted)]">Size</dt>
+                      <dt className="text-[var(--muted)]">{text("Ukuran", "Size")}</dt>
                       <dd className="tabular mt-0.5 font-medium">{output.summary.resolution}</dd>
                     </div>
                     <div className="pl-3">
-                      <dt className="text-[var(--muted)]">Quality</dt>
-                      <dd className="mt-0.5 font-medium">{isAudioFormat(recipe.format) ? output.summary.quality : qualityLabel(recipe.quality)}</dd>
+                      <dt className="text-[var(--muted)]">{text("Kualitas", "Quality")}</dt>
+                      <dd className="mt-0.5 font-medium">{isAudioFormat(recipe.format) ? output.summary.quality : qualityLabel(recipe.quality, text)}</dd>
                     </div>
                   </dl>
                 )}
@@ -1103,7 +1114,7 @@ export default function VideoEditor() {
                   type="button"
                   onClick={handleExport}
                   disabled={exportDisabled}
-                  title={!file ? "Open a video to enable export" : `Export (${exportShortcut})`}
+                  title={!file ? text("Buka video untuk mengaktifkan ekspor", "Open a video to enable export") : text(`Ekspor (${exportShortcut})`, `Export (${exportShortcut})`)}
                   // Hidden on mobile — replaced by the fixed bottom bar below.
                   // After a successful export, Download is the primary action,
                   // so this steps down to secondary.
@@ -1113,19 +1124,19 @@ export default function VideoEditor() {
                   )}
                 >
                   <Download size={16} aria-hidden="true" />
-                  {isProcessing ? "Exporting…" : status === "done" ? "Export again" : "Export video"}
+                  {isProcessing ? text("Mengekspor…", "Exporting…") : status === "done" ? text("Ekspor lagi", "Export again") : text("Ekspor video", "Export video")}
                 </button>
                 <div className="hidden items-center justify-between text-2xs text-[var(--muted)] lg:flex">
                   <span>
-                    <kbd className="kbd">{isMac ? "⌘" : "Ctrl"}</kbd> <kbd className="kbd">Enter</kbd> to export
+                    <kbd className="kbd">{isMac ? "⌘" : "Ctrl"}</kbd> <kbd className="kbd">Enter</kbd> {text("untuk ekspor", "to export")}
                   </span>
                   <button
                     type="button"
                     onClick={resetSettings}
                     className="link rounded text-[var(--muted)] hover:text-[var(--text)]"
-                    title="Reset every setting to its default (undoable)"
+                    title={text("Atur ulang semua pengaturan ke bawaan (dapat dibatalkan)", "Reset every setting to its default (undoable)")}
                   >
-                    Reset settings
+                    {text("Atur ulang pengaturan", "Reset settings")}
                   </button>
                 </div>
               </div>
@@ -1144,7 +1155,7 @@ export default function VideoEditor() {
                 {output.summary.format} · {output.summary.resolution}
               </p>
               <p className="truncate text-[var(--muted)]">
-                {isAudioFormat(recipe.format) ? output.summary.quality : `${qualityLabel(recipe.quality)} quality`}
+                {isAudioFormat(recipe.format) ? output.summary.quality : text(`kualitas ${qualityLabel(recipe.quality, text)}`, `${qualityLabel(recipe.quality, text)} quality`)}
               </p>
             </div>
             <button
@@ -1154,7 +1165,7 @@ export default function VideoEditor() {
               className="btn btn-primary btn-lg shrink-0"
             >
               <Download size={16} aria-hidden="true" />
-              {isProcessing ? "Exporting…" : "Export"}
+              {isProcessing ? text("Mengekspor…", "Exporting…") : text("Ekspor", "Export")}
             </button>
           </div>
         </div>

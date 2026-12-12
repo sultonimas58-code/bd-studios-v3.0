@@ -18,35 +18,44 @@ interface Props {
 const SUPPORTED_FORMATS = "MP4, MOV, WebM, MKV and AVI";
 
 function UploadRequirements() {
+  const { text } = useLanguage();
   return (
     <section aria-labelledby="upload-requirements-title" className="px-1">
       <h2 id="upload-requirements-title" className="sr-only">
-        Before you upload
+        {text("Sebelum mengunggah", "Before you upload")}
       </h2>
       <dl className="grid gap-x-8 gap-y-5 text-xs sm:grid-cols-3">
         <div>
           <dt className="marker">
-            <span aria-hidden="true">(</span>Formats<span aria-hidden="true">)</span>
+            <span aria-hidden="true">(</span>{text("Format", "Formats")}<span aria-hidden="true">)</span>
           </dt>
           <dd className="mt-2 max-w-[34ch] leading-5 text-[var(--muted)]">
-            {SUPPORTED_FORMATS}. Gambar JPG, PNG, dan WebP otomatis diubah menjadi klip 5 detik. MP4 dengan video H.264 dan audio AAC paling direkomendasikan.
+            {SUPPORTED_FORMATS}. {text(
+              "Gambar JPG, PNG, dan WebP otomatis diubah menjadi klip 5 detik. MP4 dengan video H.264 dan audio AAC paling direkomendasikan.",
+              "JPG, PNG and WebP images are converted into a 5-second clip automatically. MP4 with H.264 video and AAC audio is recommended."
+            )}
           </dd>
         </div>
         <div>
           <dt className="marker">
-            <span aria-hidden="true">(</span>File size<span aria-hidden="true">)</span>
+            <span aria-hidden="true">(</span>{text("Ukuran berkas", "File size")}<span aria-hidden="true">)</span>
           </dt>
           <dd className="mt-2 max-w-[34ch] leading-5 text-[var(--muted)]">
-            Maksimal {formatBytes(MAX_FILE_SIZE)}. Ekspor memuat video ke memori perangkat, sehingga berkas
-            di atas {formatBytes(WARNING_FILE_SIZE)} mungkin gagal pada perangkat dengan RAM terbatas.
+            {text(
+              `Maksimal ${formatBytes(MAX_FILE_SIZE)}. Ekspor memuat video ke memori perangkat, sehingga berkas di atas ${formatBytes(WARNING_FILE_SIZE)} mungkin gagal pada perangkat dengan RAM terbatas.`,
+              `Up to ${formatBytes(MAX_FILE_SIZE)}. Export loads the video into device memory, so files above ${formatBytes(WARNING_FILE_SIZE)} may fail on devices with limited RAM.`
+            )}
           </dd>
         </div>
         <div>
           <dt className="marker">
-            <span aria-hidden="true">(</span>Output<span aria-hidden="true">)</span>
+            <span aria-hidden="true">(</span>{text("Hasil", "Output")}<span aria-hidden="true">)</span>
           </dt>
           <dd className="mt-2 max-w-[34ch] leading-5 text-[var(--muted)]">
-            MP4, WebM, MKV, atau GIF; ukuran siap untuk platform populer maupun ukuran pilihanmu.
+            {text(
+              "MP4, WebM, MKV, atau GIF; ukuran siap untuk platform populer maupun ukuran pilihanmu.",
+              "MP4, WebM, MKV or GIF; sizes ready for popular platforms or any size you choose."
+            )}
           </dd>
         </div>
       </dl>

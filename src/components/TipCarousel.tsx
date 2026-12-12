@@ -2,48 +2,65 @@
 
 import { useEffect, useState, useRef } from "react";
 import { ShieldCheck, Zap, Keyboard, Cpu, SlidersHorizontal } from "lucide-react";
+import { useLanguage } from "./LanguageProvider";
 
 interface Tip {
-  category: string;
-  title: string;
-  description: string;
+  category: readonly [string, string];
+  title: readonly [string, string];
+  description: readonly [string, string];
   icon: React.ComponentType<{ className?: string; size?: number }>;
 }
 
 const TIPS: Tip[] = [
   {
-    category: "Privacy",
-    title: "Everything stays on this device",
-    description: "Your video files never leave your device. All processing happens entirely within your browser's secure client-side sandbox.",
+    category: ["Privasi", "Privacy"],
+    title: ["Semuanya tetap di perangkat ini", "Everything stays on this device"],
+    description: [
+      "File video Anda tidak pernah meninggalkan perangkat Anda. Semua pemrosesan terjadi sepenuhnya di dalam sandbox sisi klien browser Anda yang aman.",
+      "Your video files never leave your device. All processing happens entirely within your browser's secure client-side sandbox.",
+    ],
     icon: ShieldCheck,
   },
   {
-    category: "Performance",
-    title: "Keep this tab in front",
-    description: "Keep this browser tab active and focused. The browser heavily throttles background WebAssembly threads to save power.",
+    category: ["Performa", "Performance"],
+    title: ["Biarkan tab ini di depan", "Keep this tab in front"],
+    description: [
+      "Biarkan tab browser ini aktif dan fokus. Browser sangat membatasi thread WebAssembly di latar belakang untuk menghemat daya.",
+      "Keep this browser tab active and focused. The browser heavily throttles background WebAssembly threads to save power.",
+    ],
     icon: Zap,
   },
   {
-    category: "Workflow",
-    title: "Keyboard shortcuts",
-    description: "Press Space to play/pause the preview, M to mute, and Ctrl/Cmd+Enter to trigger an export instantly.",
+    category: ["Alur kerja", "Workflow"],
+    title: ["Pintasan papan ketik", "Keyboard shortcuts"],
+    description: [
+      "Tekan Spasi untuk memutar/menjeda pratinjau, M untuk membisukan, dan Ctrl/Cmd+Enter untuk langsung memulai ekspor.",
+      "Press Space to play/pause the preview, M to mute, and Ctrl/Cmd+Enter to trigger an export instantly.",
+    ],
     icon: Keyboard,
   },
   {
-    category: "How it works",
-    title: "FFmpeg WebAssembly",
-    description: "BD Cut Studio uses FFmpeg WebAssembly to process videos locally in your browser.",
+    category: ["Cara kerja", "How it works"],
+    title: ["FFmpeg WebAssembly", "FFmpeg WebAssembly"],
+    description: [
+      "BD Cut Studio menggunakan FFmpeg WebAssembly untuk memproses video secara lokal di browser Anda.",
+      "BD Cut Studio uses FFmpeg WebAssembly to process videos locally in your browser.",
+    ],
     icon: Cpu,
   },
   {
-    category: "Tip",
-    title: "Quality vs. file size",
-    description: "Adjusting the Constant Rate Factor (CRF) slider gives you total control over the sweet spot between visual quality and file size.",
+    category: ["Tips", "Tip"],
+    title: ["Kualitas vs. ukuran file", "Quality vs. file size"],
+    description: [
+      "Mengatur slider Constant Rate Factor (CRF) memberi Anda kendali penuh atas titik terbaik antara kualitas visual dan ukuran file.",
+      "Adjusting the Constant Rate Factor (CRF) slider gives you total control over the sweet spot between visual quality and file size.",
+    ],
     icon: SlidersHorizontal,
   },
 ];
 
 export default function TipCarousel() {
+  const { text } = useLanguage();
   const [activeIdx, setActiveIdx] = useState(0);
   const [isFading, setIsFading] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -96,10 +113,10 @@ export default function TipCarousel() {
       >
         <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--selected)]">
           <IconComponent size={13} aria-hidden="true" />
-          {activeTip.category}
+          {text(activeTip.category[0], activeTip.category[1])}
         </div>
-        <h3 className="serif mt-1.5 text-lg leading-snug text-[var(--text)]">{activeTip.title}</h3>
-        <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{activeTip.description}</p>
+        <h3 className="serif mt-1.5 text-lg leading-snug text-[var(--text)]">{text(activeTip.title[0], activeTip.title[1])}</h3>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{text(activeTip.description[0], activeTip.description[1])}</p>
       </div>
 
       <div className="mt-3 flex items-center justify-center gap-1">
@@ -108,7 +125,7 @@ export default function TipCarousel() {
             key={idx}
             type="button"
             onClick={() => handleDotClick(idx)}
-            aria-label={`Show tip ${idx + 1} of ${TIPS.length}`}
+            aria-label={text(`Tampilkan tips ${idx + 1} dari ${TIPS.length}`, `Show tip ${idx + 1} of ${TIPS.length}`)}
             aria-current={idx === activeIdx ? "true" : undefined}
             className="flex h-6 w-6 items-center justify-center rounded-full"
           >

@@ -8,6 +8,7 @@ import { useAudioWaveform } from "@/hooks/useAudioWaveform";
 import WaveformCanvas from "@/components/WaveformCanvas";
 import type { TimelineFrames } from "@/hooks/useTimelineFrames";
 import { trackFeature } from "@/lib/featureTelemetry";
+import { useLanguage } from "./LanguageProvider";
 
 const MIN_CLIP_DURATION = 0.1;
 
@@ -23,6 +24,7 @@ interface Props {
 }
 
 export default function TrimControl({ recipe, onChange, duration, file, frames, onSeek }: Props) {
+  const { text } = useLanguage();
   const [invalidStart, setStart] = useState(false);
   const [invalidEnd, setEnd] = useState(false);
   const [startErrorMsg, setStartErrorMsg] = useState("");
@@ -113,27 +115,30 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
 
     if (isNaN(n)) {
       setStart(true);
-      setStartErrorMsg("Enter a valid number.");
+      setStartErrorMsg(text("Masukkan angka yang valid.", "Enter a valid number."));
       return;
     }
 
     if (n < 0) {
       setStart(true);
-      setStartErrorMsg("Start time must be 0 or greater.");
+      setStartErrorMsg(text("Waktu mulai harus 0 atau lebih.", "Start time must be 0 or greater."));
       return;
     }
 
     if (duration > 0 && n >= duration) {
       setStart(true);
       setStartErrorMsg(
-        `Start time must be less than duration (${duration.toFixed(1)}s).`
+        text(
+          `Waktu mulai harus kurang dari durasi (${duration.toFixed(1)} dtk).`,
+          `Start time must be less than duration (${duration.toFixed(1)}s).`,
+        )
       );
       return;
     }
 
     if (recipe.trimEnd !== null && n >= recipe.trimEnd - MIN_CLIP_DURATION) {
       setStart(true);
-      setStartErrorMsg("Start time must be less than the end time.");
+      setStartErrorMsg(text("Waktu mulai harus kurang dari waktu akhir.", "Start time must be less than the end time."));
       return;
     }
 
@@ -153,26 +158,29 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
 
     if (isNaN(n)) {
       setEnd(true);
-      setEndErrorMsg("Enter a valid number.");
+      setEndErrorMsg(text("Masukkan angka yang valid.", "Enter a valid number."));
       return;
     }
 
     if (n <= 0) {
       setEnd(true);
-      setEndErrorMsg("End time must be greater than 0.");
+      setEndErrorMsg(text("Waktu akhir harus lebih dari 0.", "End time must be greater than 0."));
       return;
     }
 
     if (n <= recipe.trimStart + MIN_CLIP_DURATION) {
       setEnd(true);
-      setEndErrorMsg("End time must be greater than start time.");
+      setEndErrorMsg(text("Waktu akhir harus lebih dari waktu mulai.", "End time must be greater than start time."));
       return;
     }
 
     if (duration > 0 && n > duration + 0.01) {
       setEnd(true);
       setEndErrorMsg(
-        `End time cannot exceed duration (${duration.toFixed(1)}s).`,
+        text(
+          `Waktu akhir tidak boleh melebihi durasi (${duration.toFixed(1)} dtk).`,
+          `End time cannot exceed duration (${duration.toFixed(1)}s).`,
+        ),
       );
       return;
     }
@@ -190,7 +198,7 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
       {duration > 0 && (
         <div
           role="toolbar"
-          aria-label="Trim timeline"
+          aria-label={text("Garis waktu trim", "Trim timeline")}
           ref={trackRef}
           className={`relative flex items-center cursor-pointer select-none ${frames?.times.length ? "h-14" : "h-6"}`}
           onClick={(e) => {
@@ -248,7 +256,7 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
           />
           <div
             role="slider"
-            aria-label="Trim start"
+            aria-label={text("Awal trim", "Trim start")}
             aria-valuenow={recipe.trimStart}
             aria-valuemin={0}
             aria-valuemax={duration}
@@ -264,7 +272,7 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
           />
           <div
             role="slider"
-            aria-label="Trim end"
+            aria-label={text("Akhir trim", "Trim end")}
             aria-valuenow={recipe.trimEnd ?? duration}
             aria-valuemin={0}
             aria-valuemax={duration}
@@ -286,7 +294,7 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
             htmlFor="trim-start"
             className="font-heading mb-1.5 block text-2xs font-semibold text-[var(--muted)]"
           >
-            Start (seconds)
+            {text("Mulai (detik)", "Start (seconds)")}
           </label>
 
           <input
@@ -300,7 +308,7 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
             value={startInput}
             spellCheck={false}
             onChange={(e) => handleStart(e.target.value)}
-            aria-label="Trim start time in seconds"
+            aria-label={text("Waktu mulai trim dalam detik", "Trim start time in seconds")}
             aria-invalid={invalidStart}
             aria-describedby={invalidStart ? "trim-start-error" : undefined}
             className={`${inputClass}`}
@@ -322,7 +330,7 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
             htmlFor="trim-end"
             className="font-heading mb-1.5 block text-2xs font-semibold text-[var(--muted)]"
           >
-            End (seconds)
+            {text("Akhir (detik)", "End (seconds)")}
           </label>
 
           <input
@@ -336,11 +344,11 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
             value={recipe.trimEnd ?? ""}
             spellCheck={false}
             onChange={(e) => handleEnd(e.target.value)}
-            aria-label="Trim end time in seconds"
+            aria-label={text("Waktu akhir trim dalam detik", "Trim end time in seconds")}
             aria-invalid={invalidEnd}
             aria-describedby={invalidEnd ? "trim-end-error" : undefined}
             className={`${inputClass}`}
-            placeholder={duration > 0 ? `${duration.toFixed(1)}` : "full length"}
+            placeholder={duration > 0 ? `${duration.toFixed(1)}` : text("durasi penuh", "full length")}
           />
           {invalidEnd && (
             <p
@@ -356,18 +364,17 @@ export default function TrimControl({ recipe, onChange, duration, file, frames, 
 
       {duration > 0 && (
         <p className="tabular hint">
-          Clip: {formatDuration(clipLength)} of{" "}
+          {text("Klip:", "Clip:")} {formatDuration(clipLength)} {text("dari", "of")}{" "}
           {formatDuration(duration)}
         </p>
       )}
       {recipe.trimEnd !== null &&
         recipe.trimEnd - recipe.trimStart < MIN_CLIP_DURATION && (
           <p className="text-xs text-[var(--error)]">
-            Clip must be at least 0.1 seconds long.
+            {text("Klip harus berdurasi minimal 0,1 detik.", "Clip must be at least 0.1 seconds long.")}
           </p>
       )}
     </div>
   );
 }
-
 

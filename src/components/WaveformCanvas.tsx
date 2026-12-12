@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   samples: number[];
@@ -15,6 +16,7 @@ function getCssVar(name: string, fallback: string): string {
 }
 
 export default function WaveformCanvas({ samples, loading, hasAudio }: Props) {
+  const { text } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export default function WaveformCanvas({ samples, loading, hasAudio }: Props) {
   if (loading) {
     return (
       <div
-        aria-label="Loading waveform"
+        aria-label={text("Memuat bentuk gelombang", "Loading waveform")}
         className="w-full h-16 rounded-md overflow-hidden bg-[var(--surface)] relative border border-[var(--border)]"
       >
         <div className="absolute inset-0 flex items-center gap-px px-2">
@@ -87,7 +89,7 @@ export default function WaveformCanvas({ samples, loading, hasAudio }: Props) {
   return (
     <canvas
       ref={canvasRef}
-      aria-label={hasAudio ? "Audio waveform" : "No audio track"}
+      aria-label={hasAudio ? text("Bentuk gelombang audio", "Audio waveform") : text("Tidak ada trek audio", "No audio track")}
       aria-hidden={!hasAudio}
       className="w-full h-16 rounded-md border border-[var(--border)] bg-[var(--surface)]"
     />

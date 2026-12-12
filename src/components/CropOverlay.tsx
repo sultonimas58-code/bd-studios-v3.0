@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { clampCrop, dragCrop, FULL_FRAME, type CropHandle, type CropRect } from "@/lib/crop";
 import { sourceRect } from "@/lib/framing";
 import { trackFeature } from "@/lib/featureTelemetry";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   crop: CropRect | null | undefined;
@@ -32,6 +33,7 @@ const pct = (n: number) => `${n * 100}%`;
  * box sits over the source picture, which the viewer letterboxes.
  */
 export default function CropOverlay({ crop, ratio, sourceRatio, onChange }: Props) {
+  const { text } = useLanguage();
   const area = useRef<HTMLDivElement>(null);
   const drag = useRef<{ handle: CropHandle; x: number; y: number; start: CropRect; moved: boolean } | null>(null);
   const rect = crop ?? FULL_FRAME;
@@ -97,8 +99,8 @@ export default function CropOverlay({ crop, ratio, sourceRatio, onChange }: Prop
 
       <div
         role="button"
-        aria-roledescription="crop box"
-        aria-label="Crop area. Drag to move, or use the arrow keys."
+        aria-roledescription={text("kotak crop", "crop box")}
+        aria-label={text("Area crop. Seret untuk memindahkan, atau gunakan tombol panah.", "Crop area. Drag to move, or use the arrow keys.")}
         tabIndex={0}
         data-testid="crop-box"
         onKeyDown={onKeyDown}

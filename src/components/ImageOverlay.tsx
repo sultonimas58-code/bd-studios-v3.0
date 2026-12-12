@@ -2,6 +2,7 @@ import Image from "next/image";
 import { useRef, useState, useEffect } from "react";
 import { OverlayPosition } from "@/lib/types";
 import { ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight, Upload, Trash2, FileImage } from "lucide-react";
+import { useLanguage } from "./LanguageProvider";
 
 interface ImageOverlayPanelProps {
   overlayFile: File | null;
@@ -33,6 +34,7 @@ export default function ImageOverlayPanel({
   overlayX,
   overlayY,
 }: ImageOverlayPanelProps) {
+  const { text } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const [thumbUrl, setThumbUrl] = useState<string>("");
   const isPresetActive = (value: OverlayPosition) => {
@@ -74,7 +76,7 @@ export default function ImageOverlayPanel({
           {thumbUrl ? (
             <Image
               src={thumbUrl}
-              alt="Overlay preview"
+              alt={text("Pratinjau overlay", "Overlay preview")}
               width={56}
               height={44}
               unoptimized
@@ -83,7 +85,7 @@ export default function ImageOverlayPanel({
           ) : (
             <>
               <Upload size={14} className="opacity-80" />
-              <span className="text-2xs mt-0.5 font-medium">Upload</span>
+              <span className="text-2xs mt-0.5 font-medium">{text("Unggah", "Upload")}</span>
             </>
           )}
           <input
@@ -94,7 +96,7 @@ export default function ImageOverlayPanel({
             onChange={handleUpload}
             className="hidden"
             disabled={!!overlayFile}
-            aria-label="Upload overlay image"
+            aria-label={text("Unggah gambar overlay", "Upload overlay image")}
           />
         </label>
 
@@ -118,7 +120,7 @@ export default function ImageOverlayPanel({
               <button
                 type="button"
                 onClick={() => setOverlayFile(null)}
-                aria-label="Remove overlay image"
+                aria-label={text("Hapus gambar overlay", "Remove overlay image")}
                 className="w-6 h-6 rounded flex items-center justify-center bg-[var(--error-bg)] hover:bg-[var(--error-hover)] text-[var(--error)] border border-[var(--error-border)] transition shrink-0"
               >
                 <Trash2 size={11} aria-hidden="true" />
@@ -126,7 +128,7 @@ export default function ImageOverlayPanel({
             </>
           ) : (
             <span className="text-2xs text-[var(--muted)] italic">
-              No asset selected
+              {text("Belum ada aset dipilih", "No asset selected")}
             </span>
           )}
         </div>
@@ -135,9 +137,9 @@ export default function ImageOverlayPanel({
       {/* Position, size, and opacity */}
       {overlayFile && (
         <div className="space-y-1.5 pt-1 animate-fade-in">
-          <p className="text-xs text-[var(--muted)]">Seret gambar langsung di preview untuk mengatur posisi. Gunakan tombol sudut untuk penempatan cepat.</p>
+          <p className="text-xs text-[var(--muted)]">{text("Seret gambar langsung di preview untuk mengatur posisi. Gunakan tombol sudut untuk penempatan cepat.", "Drag the image right on the preview to set its position. Use the corner buttons for quick placement.")}</p>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[var(--muted)] w-8">Pos:</span>
+            <span className="text-[var(--muted)] w-8">{text("Pos:", "Pos:")}</span>
             <div className="grid grid-cols-4 gap-1 flex-1">
               {POSITIONS.map(({ value, icon, label }) => (
                 <button
@@ -161,16 +163,16 @@ export default function ImageOverlayPanel({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor="image-overlay-size" className="text-[var(--muted)]">Size</label>
+            <label htmlFor="image-overlay-size" className="text-[var(--muted)]">{text("Ukuran", "Size")}</label>
             <span className="tabular text-[var(--text)]">{overlaySize}px</span>
           </div>
-          <input id="image-overlay-size" type="range" min="40" max="1200" step="10" value={overlaySize} onChange={(e) => setOverlaySize(Number(e.target.value))} className="w-full accent-film-600" aria-label="Image overlay size" />
+          <input id="image-overlay-size" type="range" min="40" max="1200" step="10" value={overlaySize} onChange={(e) => setOverlaySize(Number(e.target.value))} className="w-full accent-film-600" aria-label={text("Ukuran gambar overlay", "Image overlay size")} />
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor="image-overlay-opacity" className="text-[var(--muted)]">Opacity</label>
+            <label htmlFor="image-overlay-opacity" className="text-[var(--muted)]">{text("Opasitas", "Opacity")}</label>
             <span className="tabular text-[var(--text)]">{overlayOpacity}%</span>
           </div>
-          <input id="image-overlay-opacity" type="range" min="0" max="100" step="1" value={overlayOpacity} onChange={(e) => setOverlayOpacity(Number(e.target.value))} className="w-full accent-film-600" aria-label="Image overlay opacity" />
-          <p className="text-2xs text-[var(--muted)]">Position: {Math.round(overlayX)}%, {Math.round(overlayY)}% of the output frame</p>
+          <input id="image-overlay-opacity" type="range" min="0" max="100" step="1" value={overlayOpacity} onChange={(e) => setOverlayOpacity(Number(e.target.value))} className="w-full accent-film-600" aria-label={text("Opasitas gambar overlay", "Image overlay opacity")} />
+          <p className="text-2xs text-[var(--muted)]">{text("Posisi:", "Position:")} {Math.round(overlayX)}%, {Math.round(overlayY)}% {text("dari frame output", "of the output frame")}</p>
         </div>
       )}
     </div>

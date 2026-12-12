@@ -60,12 +60,12 @@ npm ci
 npm run android:apk
 ```
 
-Hasilnya ada di `android/app/build/outputs/apk/debug/app-debug.apk`. APK siap pasang tersedia di [releases/BD-Studios-v3.3.1-debug.apk](releases/BD-Studios-v3.3.1-debug.apk) (sekitar 48 MB, package `com.bdstudios.app`, ditandatangani sertifikat debug).
+Hasilnya ada di `android/app/build/outputs/apk/debug/app-debug.apk`. APK siap pasang tersedia di [releases/BD-Studios-v3.3.2-debug.apk](releases/BD-Studios-v3.3.2-debug.apk) (sekitar 48 MB, package `com.bdstudios.app`, ditandatangani sertifikat debug).
 
 SHA-256 APK:
 
 ```text
-b2c8955450b1916bc311696c4759ff5ced49a2548f297a082ea95b7f367d4ff8
+ecab6b84560364339674f26ecb6abbd8f632555d8ea0579d5a6f10181c972723
 ```
 
 Prasyarat JDK dan Android SDK, langkah build, plugin penyimpanan `MediaSaver`, serta pemecahan masalah dijelaskan di [docs/ANDROID_APK.md](docs/ANDROID_APK.md).

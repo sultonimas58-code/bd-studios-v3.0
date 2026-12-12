@@ -13,6 +13,7 @@ import ComparisonPreview from "./ComparisonPreview";
 import DraggableTextOverlays from "./DraggableTextOverlays";
 import { trackFeature } from "@/lib/featureTelemetry";
 import { isNativeAndroid, saveBlobToAndroidDownloads } from "@/lib/nativeDownloads";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   file: File | null;
@@ -48,6 +49,7 @@ export default function VideoPreview({
   cropEditor = null,
   onTimeUpdate,
 }: Props) {
+  const { text } = useLanguage();
   const lastId = useRef(0);
   const urlRef = useRef<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -539,7 +541,9 @@ export default function VideoPreview({
         )}
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        aria-label={reverse ? "Pratinjau video mundur" : "Pratinjau video (tekan Spasi untuk putar/jeda)"}
+        aria-label={reverse
+          ? text("Pratinjau video mundur", "Reverse video preview")
+          : text("Pratinjau video (tekan Spasi untuk putar/jeda)", "Video preview (press Space to play/pause)")}
         style={{
           aspectRatio: outputSize ? `${outputSize.width} / ${outputSize.height}` : undefined,
           // Phones keep the preview shorter so a swipe can start outside it.
@@ -556,10 +560,10 @@ export default function VideoPreview({
             type="button"
             onClick={() => setIsFullscreen(false)}
             className="bd-preview-exit btn btn-primary btn-sm"
-            aria-label="Keluar layar penuh"
+            aria-label={text("Keluar layar penuh", "Exit fullscreen")}
           >
             <Minimize2 size={16} aria-hidden="true" />
-            Keluar
+            {text("Keluar", "Exit")}
           </button>
         )}
         {isLoading && (
@@ -567,7 +571,7 @@ export default function VideoPreview({
             className="absolute inset-0 flex items-center justify-center text-xs text-white/60"
             role="status"
           >
-            Loading preview…
+            {text("Memuat pratinjau…", "Loading preview…")}
           </div>
         )}
         {/* The video itself is never transitioned or animated. */}
@@ -604,7 +608,7 @@ export default function VideoPreview({
 
         {/* Phase 1 MVP: Multi-track overlay rendering */}
         {multiTrackState && multiTrackVideoRefs && multiTrackState.timelineTracks.length > 1 && (
-          <div className="absolute inset-0 pointer-events-none" role="region" aria-label="Multi-track overlay layers">
+          <div className="absolute inset-0 pointer-events-none" role="region" aria-label={text("Lapisan overlay multi-track", "Multi-track overlay layers")}>
             {multiTrackState.timelineTracks
               .filter((track) => track.visible && track.type === "video" && track.source && track.zIndex > 0)
               .sort((a, b) => a.zIndex - b.zIndex)
@@ -726,7 +730,7 @@ export default function VideoPreview({
           <div className="pointer-events-none absolute overflow-hidden" style={{ top: frame.top, bottom: frame.bottom, left: frame.left, right: frame.right }}>
             <img
               src={currentImageOverlayUrl}
-              alt="Overlay"
+              alt={text("Overlay", "Overlay")}
               draggable={false}
               onLoad={(e) => {
                 const ratio = e.currentTarget.naturalWidth > 0 ? e.currentTarget.naturalHeight / e.currentTarget.naturalWidth : 1;
@@ -743,22 +747,22 @@ export default function VideoPreview({
                 touchAction: "none", userSelect: "none",
               }}
               data-testid="image-overlay-preview"
-              aria-label="Drag image overlay to position"
+              aria-label={text("Seret overlay gambar untuk mengatur posisi", "Drag image overlay to position")}
             />
           </div>
         )}
       </div>
 
       {useCustomControls && !isLoading && (
-        <div role="toolbar" aria-label={reverse ? "Kontrol playback terbalik" : "Kontrol preview"} className="mt-2 flex flex-wrap items-center gap-2">
+        <div role="toolbar" aria-label={reverse ? text("Kontrol playback terbalik", "Reverse playback controls") : text("Kontrol preview", "Preview controls")} className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-secondary btn-sm" onClick={togglePreviewPlayback}>
             {(reverse ? reversePlaying : forwardPlaying) ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
             {reverse
-              ? reversePlaying ? "Jeda mundur" : "Putar mundur"
-              : forwardPlaying ? "Jeda" : "Putar"}
+              ? reversePlaying ? text("Jeda mundur", "Pause reverse") : text("Putar mundur", "Play reverse")
+              : forwardPlaying ? text("Jeda", "Pause") : text("Putar", "Play")}
           </button>
           <label className="min-w-[10rem] flex-1">
-            <span className="sr-only">Posisi video, {formatDuration(reversePlayhead)}</span>
+            <span className="sr-only">{text(`Posisi video, ${formatDuration(reversePlayhead)}`, `Video position, ${formatDuration(reversePlayhead)}`)}</span>
             <input
               type="range"
               min={seekMin}
@@ -770,7 +774,7 @@ export default function VideoPreview({
                 if (videoRef.current) videoRef.current.currentTime = nextTime;
                 setReversePlayhead(nextTime);
               }}
-              aria-label={reverse ? "Cari posisi video mundur" : "Cari posisi video"}
+              aria-label={reverse ? text("Cari posisi video mundur", "Seek reverse video position") : text("Cari posisi video", "Seek video position")}
               className="w-full accent-[var(--accent)]"
             />
           </label>
@@ -782,7 +786,7 @@ export default function VideoPreview({
 
       {/* Viewer toolbar: below the picture so controls never cover the video. */}
       {!isLoading && (
-        <div role="toolbar" aria-label="Preview tools" className="mt-3 flex flex-wrap items-center gap-1.5">
+        <div role="toolbar" aria-label={text("Alat pratinjau", "Preview tools")} className="mt-3 flex flex-wrap items-center gap-1.5">
           {recipe && (
             <>
               <button
@@ -793,10 +797,10 @@ export default function VideoPreview({
                 }}
                 className={toolButton(showOverlay)}
                 aria-pressed={showOverlay}
-                title="Show how the output frame crops or letterboxes the video"
+                title={text("Lihat bagaimana bingkai output memotong atau menambahkan letterbox pada video", "Show how the output frame crops or letterboxes the video")}
               >
                 <Frame size={14} aria-hidden="true" />
-                Framing guide
+                {text("Panduan framing", "Framing guide")}
               </button>
               <button
                 type="button"
@@ -806,10 +810,10 @@ export default function VideoPreview({
                 }}
                 className={toolButton(showSafeArea)}
                 aria-pressed={showSafeArea}
-                title="Show 90% and 80% safe areas inside the output frame (not exported)"
+                title={text("Tampilkan safe area 90% dan 80% di dalam bingkai output (tidak diekspor)", "Show 90% and 80% safe areas inside the output frame (not exported)")}
               >
                 <SquareDashed size={14} aria-hidden="true" />
-                Safe area
+                {text("Area aman", "Safe area")}
               </button>
               <button
                 type="button"
@@ -819,10 +823,10 @@ export default function VideoPreview({
                 }}
                 className={toolButton(showGridOverlay)}
                 aria-pressed={showGridOverlay}
-                title="Rule-of-thirds grid"
+                title={text("Grid sepertiga (rule of thirds)", "Rule-of-thirds grid")}
               >
                 <Grid3x3 size={14} aria-hidden="true" />
-                Grid
+                {text("Grid", "Grid")}
               </button>
               <button
                 type="button"
@@ -832,10 +836,10 @@ export default function VideoPreview({
                 }}
                 className={toolButton(showComparison)}
                 aria-pressed={showComparison}
-                title="Compare the original with your adjustments side by side"
+                title={text("Bandingkan video asli dengan penyesuaian Anda secara berdampingan", "Compare the original with your adjustments side by side")}
               >
                 <Columns2 size={14} aria-hidden="true" />
-                Compare
+                {text("Bandingkan", "Compare")}
               </button>
             </>
           )}
@@ -843,11 +847,11 @@ export default function VideoPreview({
             type="button"
             onClick={() => void toggleFullscreen()}
             className="btn btn-ghost btn-sm"
-            aria-label={isFullscreen ? "Kembali ke ukuran normal" : "Layar penuh"}
-            title={isFullscreen ? "Kembali ke ukuran normal" : "Layar penuh"}
+            aria-label={isFullscreen ? text("Kembali ke ukuran normal", "Back to normal size") : text("Layar penuh", "Fullscreen")}
+            title={isFullscreen ? text("Kembali ke ukuran normal", "Back to normal size") : text("Layar penuh", "Fullscreen")}
           >
             {isFullscreen ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
-            {isFullscreen ? "Keluar layar penuh" : "Layar penuh"}
+            {isFullscreen ? text("Keluar layar penuh", "Exit fullscreen") : text("Layar penuh", "Fullscreen")}
           </button>
           <button
             type="button"
@@ -856,10 +860,10 @@ export default function VideoPreview({
               handleGrabFrame();
             }}
             className="btn btn-ghost btn-sm ml-auto"
-            title="Download the current frame as a PNG"
+            title={text("Unduh frame saat ini sebagai PNG", "Download the current frame as a PNG")}
           >
             <Camera size={14} aria-hidden="true" />
-            Save frame
+            {text("Simpan frame", "Save frame")}
           </button>
         </div>
       )}

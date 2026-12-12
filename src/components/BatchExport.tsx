@@ -7,6 +7,7 @@ import { batchProgress, uniqueOutputNames } from "@/lib/batchExport";
 import { canSaveToFolder, type BatchItem, type BatchSettings, type useBatchExport } from "@/hooks/useBatchExport";
 import { cn } from "@/lib/utils";
 import { isNativeAndroid, saveBlobToAndroidDownloads } from "@/lib/nativeDownloads";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   batch: ReturnType<typeof useBatchExport>;
@@ -16,19 +17,30 @@ interface Props {
   editorBusy: boolean;
 }
 
-const STATUS_TEXT: Record<BatchItem["status"], string> = {
-  queued: "Waiting",
-  exporting: "Exporting",
-  done: "Done",
-  failed: "Failed",
-  cancelled: "Cancelled",
-};
+function statusText(
+  status: BatchItem["status"],
+  text: (id: string, english: string) => string,
+): string {
+  switch (status) {
+    case "queued":
+      return text("Menunggu", "Waiting");
+    case "exporting":
+      return text("Mengekspor", "Exporting");
+    case "done":
+      return text("Selesai", "Done");
+    case "failed":
+      return text("Gagal", "Failed");
+    case "cancelled":
+      return text("Dibatalkan", "Cancelled");
+  }
+}
 
 /**
  * Applies the current edit to more videos: add files, export them one after
  * another, then download each or save them all to a folder.
  */
 export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
+  const { text } = useLanguage();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const { items, running } = batch;
@@ -42,8 +54,10 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
   return (
     <div className="space-y-3">
       <p className="text-xs leading-5 text-[var(--text-secondary)]">
-        Export other videos with this edit: the same size, framing, format, crop, colour, audio and overlays. Each
-        video keeps its full length, since trim points belong to this one. They export one at a time, on this device.
+        {text(
+          "Ekspor video lain dengan editan ini: ukuran, pembingkaian, format, pangkas, warna, audio, dan overlay yang sama. Setiap video tetap utuh panjangnya, karena titik potong hanya milik video ini. Video diekspor satu per satu, di perangkat ini.",
+          "Export other videos with this edit: the same size, framing, format, crop, colour, audio and overlays. Each video keeps its full length, since trim points belong to this one. They export one at a time, on this device.",
+        )}
       </p>
 
       <div
@@ -69,7 +83,7 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
           accept="video/*,.mkv,.mov"
           multiple
           className="sr-only"
-          aria-label="Add videos to the batch"
+          aria-label={text("Tambahkan video ke antrean", "Add videos to the batch")}
           data-testid="batch-input"
           onChange={(e) => {
             batch.add([...(e.target.files ?? [])]);
@@ -78,9 +92,9 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
         />
         <button type="button" className="btn btn-secondary btn-sm w-full" disabled={running} onClick={() => input.current?.click()}>
           <Plus size={14} aria-hidden="true" />
-          Add videos
+          {text("Tambah video", "Add videos")}
         </button>
-        <p className="mt-2 text-center text-2xs text-[var(--muted)]">or drop them here</p>
+        <p className="mt-2 text-center text-2xs text-[var(--muted)]">{text("atau lepas di sini", "or drop them here")}</p>
       </div>
 
       {batch.notice && (
@@ -91,7 +105,7 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
 
       {items.length > 0 && (
         <>
-          <ul aria-label="Videos in the batch" className="divide-y divide-[var(--border)] rounded-control border border-[var(--border)]">
+          <ul aria-label={text("Video dalam antrean", "Videos in the batch")} className="divide-y divide-[var(--border)] rounded-control border border-[var(--border)]">
             {items.map((item, index) => (
               <li key={item.id} className="space-y-1.5 px-3 py-2.5" data-status={item.status}>
                 <div className="flex items-center gap-2">
@@ -101,7 +115,7 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
                     </p>
                     <p className="tabular text-2xs text-[var(--muted)]">
                       {formatBytes(item.file.size)} ·{" "}
-                      {item.status === "exporting" ? `${Math.round(item.progress)}%` : STATUS_TEXT[item.status]}
+                      {item.status === "exporting" ? `${Math.round(item.progress)}%` : statusText(item.status, text)}
                       {item.status === "done" && item.result ? ` · ${formatBytes(item.result.size)}` : ""}
                     </p>
                   </div>
@@ -110,7 +124,7 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
                       href={item.result.blobUrl}
                       download={names[index]}
                       className="btn btn-ghost btn-sm"
-                      aria-label={`Download ${names[index]}`}
+                      aria-label={text(`Unduh ${names[index]}`, `Download ${names[index]}`)}
                       onClick={async (event) => {
                         if (!isNativeAndroid()) return;
                         event.preventDefault();
@@ -120,9 +134,9 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
                         setNativeSaveMessage(null);
                         try {
                           const location = await saveBlobToAndroidDownloads(result.blob, names[index] ?? item.file.name);
-                          setNativeSaveMessage(`Saved to ${location}.`);
+                          setNativeSaveMessage(text(`Disimpan ke ${location}.`, `Saved to ${location}.`));
                         } catch (error) {
-                          setNativeSaveMessage(error instanceof Error ? error.message : "Could not save the batch export.");
+                          setNativeSaveMessage(error instanceof Error ? error.message : text("Gagal menyimpan ekspor antrean.", "Could not save the batch export."));
                         } finally {
                           setNativeSavingId(null);
                         }
@@ -135,7 +149,7 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
-                      aria-label={`Remove ${item.file.name} from the batch`}
+                      aria-label={text(`Hapus ${item.file.name} dari antrean`, `Remove ${item.file.name} from the batch`)}
                       onClick={() => batch.remove(item.id)}
                     >
                       <X size={14} aria-hidden="true" />
@@ -146,7 +160,7 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
                   <div
                     className="progress-track"
                     role="progressbar"
-                    aria-label={`Exporting ${item.file.name}`}
+                    aria-label={text(`Mengekspor ${item.file.name}`, `Exporting ${item.file.name}`)}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(item.progress)}
@@ -161,14 +175,14 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
 
           {running && (
             <p className="tabular text-xs text-[var(--muted)]" aria-live="polite">
-              {overall}% of the batch
+              {text(`${overall}% dari antrean`, `${overall}% of the batch`)}
             </p>
           )}
 
           <div className="flex flex-wrap gap-2">
             {running ? (
               <button type="button" className="btn btn-secondary btn-sm" onClick={batch.cancel}>
-                Cancel batch
+                {text("Batalkan antrean", "Cancel batch")}
               </button>
             ) : pending > 0 ? (
               <button
@@ -180,18 +194,18 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
                 {items.some((i) => i.status === "failed" || i.status === "cancelled") ? (
                   <RotateCcw size={14} aria-hidden="true" />
                 ) : null}
-                {`Export ${pending} video${pending === 1 ? "" : "s"}`}
+                {text(`Ekspor ${pending} video`, `Export ${pending} video${pending === 1 ? "" : "s"}`)}
               </button>
             ) : null}
             {done.length > 0 && canSaveToFolder() && !isNativeAndroid() && (
               <button type="button" className="btn btn-secondary btn-sm" disabled={running} onClick={() => void batch.saveAllToFolder()}>
                 <FolderDown size={14} aria-hidden="true" />
-                Save all to a folder
+                {text("Simpan semua ke folder", "Save all to a folder")}
               </button>
             )}
             {!running && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={batch.clear}>
-                Clear list
+                {text("Kosongkan daftar", "Clear list")}
               </button>
             )}
           </div>
@@ -203,10 +217,10 @@ export default function BatchExport({ batch, getSettings, editorBusy }: Props) {
           {done.length > 0 && !running && pending === 0 && (
             <p className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
               <CheckCircle2 size={14} aria-hidden="true" className="text-[var(--success)]" />
-              {done.length} video{done.length === 1 ? "" : "s"} ready.
+              {text(`${done.length} video siap.`, `${done.length} video${done.length === 1 ? "" : "s"} ready.`)}
             </p>
           )}
-          {editorBusy && !running && <p className="text-xs text-[var(--muted)]">Waiting for the current export to finish.</p>}
+          {editorBusy && !running && <p className="text-xs text-[var(--muted)]">{text("Menunggu ekspor saat ini selesai.", "Waiting for the current export to finish.")}</p>}
         </>
       )}
     </div>

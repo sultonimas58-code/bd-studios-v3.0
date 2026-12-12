@@ -7,18 +7,16 @@ import { Download, RotateCcw, Share2, AlertCircle, Volume2, VolumeX, Check, Arro
 import { NativeShareButton } from "./NativeShareButton";
 import { cn } from "@/lib/utils";
 import { isNativeAndroid, saveBlobToAndroidDownloads } from "@/lib/nativeDownloads";
+import { useLanguage } from "./LanguageProvider";
 
-const SHARE_TWEET_TEXT =
-  "I just edited my video with BD Cut 3 by BD Studios Blitar.";
-
-function formatExportDuration(ms: number): string {
+function formatExportDuration(ms: number, text: (id: string, english: string) => string): string {
   const totalSeconds = Math.max(0, Math.round(ms / 1000));
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
 
-  if (minutes === 0) return `${seconds} sec`;
-  if (seconds === 0) return `${minutes} min`;
-  return `${minutes} min ${seconds} sec`;
+  if (minutes === 0) return text(`${seconds} dtk`, `${seconds} sec`);
+  if (seconds === 0) return text(`${minutes} mnt`, `${minutes} min`);
+  return text(`${minutes} mnt ${seconds} dtk`, `${minutes} min ${seconds} sec`);
 }
 
 interface Props {
@@ -29,6 +27,7 @@ interface Props {
 }
 
 export default function DownloadResult({ result, onReset, soundOnCompletion, onToggleSound }: Props) {
+  const { text } = useLanguage();
   const audioOnly = isAudioFormat(result.format);
   const defaultName = audioOnly ? "bd-cut-audio" : `bd-cut-${result.width}x${result.height}`;
   const [name, setName] = useState(defaultName);
@@ -37,7 +36,11 @@ export default function DownloadResult({ result, onReset, soundOnCompletion, onT
   const isValid = !invalidCharRegex.test(name) && name.trim().length > 0;
   const filename = `${name.trim() || "untitled"}.${result.format}`;
 
-  const shareHref = `https://x.com/intent/tweet?text=${encodeURIComponent(SHARE_TWEET_TEXT)}`;
+  const shareTweetText = text(
+    "Saya baru saja mengedit video dengan BD Cut 3 dari BD Studios Blitar.",
+    "I just edited my video with BD Cut 3 by BD Studios Blitar.",
+  );
+  const shareHref = `https://x.com/intent/tweet?text=${encodeURIComponent(shareTweetText)}`;
 
   const [soundError, setSoundError] = useState(false);
   const [nativeSaveStatus, setNativeSaveStatus] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export default function DownloadResult({ result, onReset, soundOnCompletion, onT
     }
   }, [soundOnCompletion]);
   const handleReset = () => {
-    if (window.confirm("This will clear the current video and all settings. Continue?")) {
+    if (window.confirm(text("Ini akan menghapus video saat ini dan semua pengaturan. Lanjutkan?", "This will clear the current video and all settings. Continue?"))) {
       onReset();
     }
   };
@@ -78,43 +81,43 @@ export default function DownloadResult({ result, onReset, soundOnCompletion, onT
             <Check size={16} />
           </span>
           <div>
-            <p className="serif text-3xl leading-tight text-[var(--text)]">Export complete</p>
+            <p className="serif text-3xl leading-tight text-[var(--text)]">{text("Ekspor selesai", "Export complete")}</p>
             <p className="tabular mt-1 text-xs text-[var(--muted)]">
-              {result.format.toUpperCase()} · {audioOnly ? "sound only" : `${result.width} × ${result.height}`} ·{" "}
+              {result.format.toUpperCase()} · {audioOnly ? text("audio saja", "sound only") : `${result.width} × ${result.height}`} ·{" "}
               {formatBytes(result.size)}
               {typeof result.exportDurationMs === "number" &&
-                ` · exported in ${formatExportDuration(result.exportDurationMs)}`}
+                text(` · diekspor dalam ${formatExportDuration(result.exportDurationMs, text)}`, ` · exported in ${formatExportDuration(result.exportDurationMs, text)}`)}
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onToggleSound}
-          aria-label={soundOnCompletion ? "Mute completion sound" : "Unmute completion sound"}
+          aria-label={soundOnCompletion ? text("Bisukan suara selesai", "Mute completion sound") : text("Nyalakan suara selesai", "Unmute completion sound")}
           aria-pressed={soundOnCompletion}
           className="btn btn-ghost btn-icon btn-sm"
-          title={soundOnCompletion ? "Completion sound on" : "Completion sound off"}
+          title={soundOnCompletion ? text("Suara selesai aktif", "Completion sound on") : text("Suara selesai nonaktif", "Completion sound off")}
         >
           {soundOnCompletion ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
         </button>
       </div>
 
       {soundError && (
-        <p className="hint">The completion sound couldn&apos;t play on this device.</p>
+        <p className="hint">{text("Suara selesai tidak dapat diputar di perangkat ini.", "The completion sound couldn't play on this device.")}</p>
       )}
 
       {audioOnly && (
         // eslint-disable-next-line jsx-a11y/media-has-caption -- the exported sound itself; there is nothing to caption
-        <audio controls src={result.blobUrl} className="w-full" aria-label="Play the exported sound" />
+        <audio controls src={result.blobUrl} className="w-full" aria-label={text("Putar audio hasil ekspor", "Play the exported sound")} />
       )}
 
       <div className="space-y-1">
         <div className="flex items-center justify-between text-xs">
           <label htmlFor="filename-input" className="label">
-            File name
+            {text("Nama file", "File name")}
           </label>
           <span className={cn("tabular", name.length >= 100 ? "text-[var(--error)] font-medium" : "text-[var(--muted)]")}>
-            {100 - name.length} characters left
+            {text(`${100 - name.length} karakter tersisa`, `${100 - name.length} characters left`)}
           </span>
         </div>
         <div className="flex items-stretch gap-2">
@@ -127,7 +130,7 @@ export default function DownloadResult({ result, onReset, soundOnCompletion, onT
             aria-invalid={!isValid && name.length > 0}
             aria-describedby={!isValid && name.length > 0 ? "filename-error" : undefined}
             className="field flex-1"
-            placeholder="Enter a file name"
+            placeholder={text("Masukkan nama file", "Enter a file name")}
           />
           <span className="flex items-center rounded-control border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm text-[var(--muted)]">
             .{result.format}
@@ -136,7 +139,7 @@ export default function DownloadResult({ result, onReset, soundOnCompletion, onT
         {!isValid && name.length > 0 && (
           <p id="filename-error" className="flex items-center gap-1.5 text-xs text-[var(--error)]">
             <AlertCircle size={12} aria-hidden="true" />
-            Remove these characters: \ / : * ? &quot; &lt; &gt; |
+            {text("Hapus karakter ini:", "Remove these characters:")} \ / : * ? &quot; &lt; &gt; |
           </p>
         )}
       </div>
@@ -154,17 +157,17 @@ export default function DownloadResult({ result, onReset, soundOnCompletion, onT
             }
             if (!isNativeAndroid()) return;
             e.preventDefault();
-            setNativeSaveStatus("Saving to Downloads…");
+            setNativeSaveStatus(text("Menyimpan ke Downloads…", "Saving to Downloads…"));
             try {
               const location = await saveBlobToAndroidDownloads(result.blob, filename);
-              setNativeSaveStatus(`Saved to ${location}.`);
+              setNativeSaveStatus(text(`Disimpan ke ${location}.`, `Saved to ${location}.`));
             } catch (error) {
-              setNativeSaveStatus(error instanceof Error ? error.message : "Could not save the export.");
+              setNativeSaveStatus(error instanceof Error ? error.message : text("Gagal menyimpan hasil ekspor.", "Could not save the export."));
             }
           }}
         >
           <Download size={16} aria-hidden="true" />
-          Download {result.format.toUpperCase()}
+          {text(`Unduh ${result.format.toUpperCase()}`, `Download ${result.format.toUpperCase()}`)}
         </a>
         <NativeShareButton
           file={result.blob}
@@ -176,9 +179,9 @@ export default function DownloadResult({ result, onReset, soundOnCompletion, onT
           target="_blank"
           rel="noopener noreferrer"
           className="btn btn-secondary btn-lg"
-          title={audioOnly ? "Open the exported sound in a new tab" : "Open the exported video in a new tab"}
+          title={audioOnly ? text("Buka audio hasil ekspor di tab baru", "Open the exported sound in a new tab") : text("Buka video hasil ekspor di tab baru", "Open the exported video in a new tab")}
         >
-          Preview
+          {text("Pratinjau", "Preview")}
         </a>
       </div>
 
@@ -187,16 +190,16 @@ export default function DownloadResult({ result, onReset, soundOnCompletion, onT
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
         <button type="button" onClick={handleKeepEditing} className="btn btn-ghost btn-sm">
           <ArrowUp size={13} aria-hidden="true" />
-          Keep editing
+          {text("Lanjut mengedit", "Keep editing")}
         </button>
         <button
           type="button"
-          title="Clear this video and its settings"
+          title={text("Hapus video ini dan pengaturannya", "Clear this video and its settings")}
           onClick={handleReset}
           className="btn btn-ghost btn-sm"
         >
           <RotateCcw size={13} aria-hidden="true" />
-          Start over with a new video
+          {text("Mulai lagi dengan video baru", "Start over with a new video")}
         </button>
         <a
           href={shareHref}
@@ -205,8 +208,8 @@ export default function DownloadResult({ result, onReset, soundOnCompletion, onT
           className="btn btn-ghost btn-sm"
         >
           <Share2 size={13} aria-hidden="true" />
-          Share BD Cut Studio on X
-          <span className="sr-only">(opens in a new tab)</span>
+          {text("Bagikan BD Cut Studio di X", "Share BD Cut Studio on X")}
+          <span className="sr-only">{text("(terbuka di tab baru)", "(opens in a new tab)")}</span>
         </a>
       </div>
     </div>

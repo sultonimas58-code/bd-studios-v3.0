@@ -46,8 +46,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Indonesian defaults, so isolated components (tests, stories) still render. */
+const DEFAULT_LANGUAGE: LanguageContextValue = {
+  language: "id",
+  setLanguage: () => {},
+  text: (id: string) => id,
+};
+
 export function useLanguage(): LanguageContextValue {
-  const context = useContext(LanguageContext);
-  if (!context) throw new Error("useLanguage must be used inside <LanguageProvider>");
-  return context;
+  return useContext(LanguageContext) ?? DEFAULT_LANGUAGE;
 }

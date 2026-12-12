@@ -24,6 +24,8 @@ function useFilmstrip(file: File | null, duration: number, enabled: boolean) {
   const [frames, setFrames] = useState<string[]>([]);
 
   useEffect(() => {
+    // A new file starts with an empty filmstrip.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFrames([]);
     if (!file || !enabled || !(duration > 0)) return;
 

@@ -8,8 +8,8 @@ describe("HistoryControls", () => {
     const onUndo = vi.fn();
     const onRedo = vi.fn();
     render(<HistoryControls canUndo canRedo={false} onUndo={onUndo} onRedo={onRedo} />);
-    const undo = screen.getByRole("button", { name: /undo/i });
-    const redo = screen.getByRole("button", { name: /redo/i });
+    const undo = screen.getByRole("button", { name: /urungkan/i });
+    const redo = screen.getByRole("button", { name: /ulangi/i });
     expect(undo).toBeEnabled();
     expect(redo).toBeDisabled();
     fireEvent.click(undo);
@@ -33,7 +33,7 @@ describe("RecoveryNotice", () => {
     );
     expect(screen.getByText("clip.mp4")).toBeInTheDocument();
     expect(screen.getByText(/1:15/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /discard saved edits/i }));
+    fireEvent.click(screen.getByRole("button", { name: /buang editan tersimpan/i }));
     expect(onDiscard).toHaveBeenCalled();
   });
 });

@@ -3,13 +3,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import { useLanguage } from "./LanguageProvider";
 
 const TOUR_KEY = "bd_cut_studio_onboarding_complete";
 
 interface TourStep {
   targetId: string;
-  title: string;
-  description: string;
+  title: [string, string];
+  description: [string, string];
   position?: "top" | "bottom" | "left" | "right";
   requiresFile?: boolean;
 }
@@ -17,30 +18,38 @@ interface TourStep {
 const TOUR_STEPS: TourStep[] = [
   {
     targetId: "upload-zone",
-    title: "Selamat datang di BD Cut Studio",
-    description:
-      "Web editing video asli Indonesia. Saat ini masih dalam tahap pengembangan. Pilih atau seret video ke area ini untuk memulai.",
+    title: ["Selamat datang di BD Studios", "Welcome to BD Studios"],
+    description: [
+      "Editor video asli Indonesia. Pilih atau seret video, atau pilih gambar, ke area ini untuk memulai.",
+      "An Indonesian-made video editor. Pick or drag a video, or choose an image, into this area to start.",
+    ],
     position: "bottom",
   },
   {
     targetId: "preset-selector",
-    title: "Pilih format video",
-    description:
+    title: ["Pilih format video", "Choose a video format"],
+    description: [
       "Pilih preset untuk Instagram, YouTube, TikTok, dan platform lainnya.",
+      "Pick a preset for Instagram, YouTube, TikTok and other platforms.",
+    ],
     position: "left",
   },
   {
     targetId: "trim",
-    title: "Potong dan sesuaikan",
-    description:
-      "Set titik awal dan akhir, lalu atur video melalui panel kontrol.",
+    title: ["Potong dan sesuaikan", "Trim and adjust"],
+    description: [
+      "Atur titik awal dan akhir di timeline, lalu sesuaikan video melalui panel kontrol.",
+      "Set the start and end points on the timeline, then adjust the video from the control panels.",
+    ],
     position: "left",
   },
   {
     targetId: "export-button",
-    title: "Ekspor video",
-    description:
+    title: ["Ekspor video", "Export the video"],
+    description: [
       "Tekan Ekspor untuk memproses video langsung di perangkat Anda.",
+      "Tap Export to process the video right on your device.",
+    ],
     position: "top",
   },
 ];
@@ -172,6 +181,9 @@ function Tooltip({
   onSkip,
   tooltipRef,
 }: TooltipProps) {
+  const { text } = useLanguage();
+  const title = text(...step.title);
+  const description = text(...step.description);
   const [style, setStyle] = useState<React.CSSProperties>(() =>
     getTooltipStyle(rect, step.position, DEFAULT_TOOLTIP_WIDTH, DEFAULT_TOOLTIP_HEIGHT),
   );
@@ -198,7 +210,10 @@ function Tooltip({
       ref={tooltipRef}
       role="dialog"
       aria-modal="true"
-      aria-label={`Onboarding step ${stepIndex + 1} of ${totalSteps}: ${step.title}`}
+      aria-label={text(
+        `Langkah tur ${stepIndex + 1} dari ${totalSteps}: ${title}`,
+        `Onboarding step ${stepIndex + 1} of ${totalSteps}: ${title}`
+      )}
       className="enter fixed z-[9999] w-80 rounded-panel shadow-[var(--shadow-overlay)] border
         bg-[var(--surface)]
         border-[var(--border)]
@@ -234,19 +249,19 @@ function Tooltip({
             src="/icons/bd-cut-512.png"
             width={64}
             height={64}
-            alt="Logo BD Cut Studio"
+            alt={text("Logo BD Studios", "BD Studios logo")}
             unoptimized
             className="mb-3 rounded-xl"
           />
         )}
         {/* Step counter */}
         <p className="marker mb-2">
-          ({stepIndex + 1} of {totalSteps})
+          ({stepIndex + 1} {text("dari", "of")} {totalSteps})
         </p>
 
-        <h2 className="serif text-2xl leading-tight mb-2">{step.title}</h2>
+        <h2 className="serif text-2xl leading-tight mb-2">{title}</h2>
         <p className="text-sm text-[var(--muted)] leading-relaxed mb-4">
-          {step.description}
+          {description}
         </p>
 
         <div className="flex items-center justify-between gap-3">
@@ -254,7 +269,7 @@ function Tooltip({
             onClick={onSkip}
             className="link text-xs text-[var(--muted)] hover:text-[var(--text)]"
           >
-            Skip tour
+            {text("Lewati tur", "Skip tour")}
           </button>
           <button
             onClick={onNext}
@@ -263,7 +278,7 @@ function Tooltip({
             }}
             className="btn btn-solid btn-sm"
           >
-            {isLast ? "Done" : "Next"}
+            {isLast ? text("Selesai", "Done") : text("Lanjut", "Next")}
           </button>
         </div>
       </div>
