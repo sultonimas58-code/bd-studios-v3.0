@@ -8,7 +8,7 @@ APK BD Studios memakai pola yang sama dengan BD Cut 2: aplikasi web Next.js di-*
 | --- | --- |
 | Nama aplikasi | BD Studios |
 | Application ID | `com.bdstudios.app` |
-| Versi | `3.9.0` (versionCode 41) |
+| Versi | `3.9.1` (versionCode 42) |
 | minSdk | 24 (Android 7.0) |
 | compileSdk / targetSdk | 36 |
 | Web directory | `out/` |

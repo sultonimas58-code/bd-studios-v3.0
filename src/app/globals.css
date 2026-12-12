@@ -1477,3 +1477,13 @@ html:not(.dark) .bd-home-brand,
 html:not(.dark) .bd-home-brand-copy strong,
 html:not(.dark) .bd-home-brand-copy > span { color: #121211; }
 html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a4744; }
+
+/* Android WebView repaints backdrop blurs on every scroll frame, which froze
+   the editor for seconds on mid-range phones. Use opaque surfaces there. */
+html[data-android-webview="true"] .bd-header,
+html[data-android-webview="true"] header,
+html[data-android-webview="true"] .bd-home-header {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--bg) !important;
+}
