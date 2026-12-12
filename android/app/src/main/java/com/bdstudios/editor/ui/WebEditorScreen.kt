@@ -1,6 +1,5 @@
 package com.bdstudios.editor.ui
 
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -10,16 +9,14 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
-import android.webkit.MimeTypeMap
-import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,18 +42,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.OutputStream
 
-private const val EDITOR_URL = "https://bd-studios8.vercel.app/editor"
-private const val EDITOR_HOST = "bd-studios8.vercel.app"
+private const val LOCAL_WEB_HOST = "appassets.androidplatform.net"
+private const val LOCAL_EDITOR_URL = "https://$LOCAL_WEB_HOST/editor"
 private const val JS_BRIDGE_NAME = "BDStudiosAndroid"
 
 @Composable
@@ -66,7 +61,6 @@ fun WebEditorScreen(
     isDark: Boolean,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
     val currentOnBack by rememberUpdatedState(onBack)
     var webView by remember { mutableStateOf<WebView?>(null) }
     var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -104,6 +98,7 @@ fun WebEditorScreen(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { viewContext ->
+                val assetLoader = createBundledAssetLoader(viewContext)
                 WebView(viewContext).apply {
                     webView = this
                     setBackgroundColor(if (isDark) android.graphics.Color.rgb(8, 8, 10) else android.graphics.Color.rgb(248, 247, 251))
@@ -155,10 +150,19 @@ fun WebEditorScreen(
                     }
 
                     webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                            val uri = request?.url ?: return null
+                            if (uri.scheme == "https" && uri.host.equals(LOCAL_WEB_HOST, ignoreCase = true)) {
+                                return assetLoader.shouldInterceptRequest(uri) ?: localNotFoundResponse()
+                            }
+                            if (uri.scheme == "http" || uri.scheme == "https") return blockedNetworkResponse()
+                            return null
+                        }
+
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                             val uri = request?.url ?: return false
-                            if (uri.scheme == "https" && uri.host.equals(EDITOR_HOST, ignoreCase = true)) {
-                                if (uri.path == "/" || uri.path.isNullOrEmpty()) {
+                            if (uri.scheme == "https" && uri.host.equals(LOCAL_WEB_HOST, ignoreCase = true)) {
+                                if (uri.path.isNullOrEmpty() || uri.path == "/") {
                                     currentOnBack()
                                     return true
                                 }
@@ -185,34 +189,36 @@ fun WebEditorScreen(
                         @Suppress("DEPRECATION")
                         override fun onReceivedError(view: WebView?, errorCode: Int, description: String?, failingUrl: String?) {
                             if (failingUrl == view?.url) {
-                                loadError = description ?: "Web page could not be loaded"
+                                loadError = description ?: "Bundled editor page could not be loaded"
                                 isLoading = false
                             }
                         }
 
                         override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                             if (request?.isForMainFrame == true) {
-                                loadError = error?.description?.toString() ?: "Web page could not be loaded"
+                                loadError = error?.description?.toString() ?: "Bundled editor page could not be loaded"
                                 isLoading = false
                             }
                         }
                     }
 
-                    setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                    setDownloadListener { url, _, contentDisposition, mimeType, _ ->
                         if (url.startsWith("blob:", ignoreCase = true)) {
-                            // The click hook normally handles Blob exports so it can preserve the download filename.
-                            // Keep a fallback for WebView versions that report the Blob through DownloadListener.
-                            val fallbackName = URLUtil.guessFileName(url, contentDisposition, mimeType).ifBlank { "bd-studios-export" }
-                            evaluateJavascript(WebEditorBridge.blobDownloadScript(url, fallbackName, mimeType), null)
-                        } else if (url.startsWith("https://", ignoreCase = true)) {
-                            enqueueDownload(viewContext, url, userAgent, contentDisposition, mimeType) { downloadStatus = it }
+                            // Normal export clicks are handled by the JS bridge; keep a WebView fallback.
+                            val fallbackName = contentDisposition?.substringAfter("filename=")?.trim('"')
+                                ?.takeIf { it.isNotBlank() } ?: "bd-studios-export"
+                            evaluateJavascript(
+                                WebEditorBridge.blobDownloadScript(url, fallbackName, mimeType ?: "application/octet-stream"),
+                                null
+                            )
                         }
                     }
-                    loadUrl(EDITOR_URL)
+                    loadUrl(LOCAL_EDITOR_URL)
                 }
             },
             update = { view ->
-                if (view.url == null) view.loadUrl(EDITOR_URL)
+                view.setBackgroundColor(if (isDark) android.graphics.Color.rgb(8, 8, 10) else android.graphics.Color.rgb(248, 247, 251))
+                if (view.url == null) view.loadUrl(LOCAL_EDITOR_URL)
             }
         )
 
@@ -229,14 +235,14 @@ fun WebEditorScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(if (isEnglish) "Editor page could not be opened" else "Halaman editor tidak dapat dibuka", style = MaterialTheme.typography.titleMedium)
+                Text(if (isEnglish) "Bundled editor could not be opened" else "Editor lokal tidak dapat dibuka", style = MaterialTheme.typography.titleMedium)
                 Text(loadError.orEmpty(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                 Button(onClick = {
                     loadError = null
                     isLoading = true
                     loadProgress = 0
-                    webView?.loadUrl(EDITOR_URL)
-                }) { Text(if (isEnglish) "Try again" else "Coba lagi") }
+                    webView?.loadUrl(LOCAL_EDITOR_URL)
+                }) { Text(if (isEnglish) "Retry" else "Coba lagi") }
                 TextButton(onClick = onBack) { Text(if (isEnglish) "Back to app" else "Kembali ke aplikasi") }
             }
         }
@@ -255,6 +261,49 @@ fun WebEditorScreen(
         }
     }
 }
+
+private fun createBundledAssetLoader(context: Context): WebViewAssetLoader = WebViewAssetLoader.Builder()
+    .setDomain(LOCAL_WEB_HOST)
+    .addPathHandler("/", WebViewAssetLoader.PathHandler { requestedPath ->
+        val packagedFile = WebAssetRoutes.candidatePaths(requestedPath).firstNotNullOfOrNull { relativePath ->
+            runCatching { relativePath to context.assets.open("web/$relativePath") }.getOrNull()
+        } ?: return@PathHandler localNotFoundResponse()
+        val (relativePath, stream) = packagedFile
+        val headers = mapOf(
+            "Cache-Control" to "no-store",
+            "Cross-Origin-Opener-Policy" to "same-origin",
+            "Cross-Origin-Embedder-Policy" to "require-corp",
+            "Cross-Origin-Resource-Policy" to "same-origin",
+            "Access-Control-Allow-Origin" to "https://$LOCAL_WEB_HOST"
+        )
+        WebResourceResponse(
+            WebAssetRoutes.mimeType(relativePath),
+            WebAssetRoutes.textEncoding(relativePath),
+            200,
+            "OK",
+            headers,
+            stream
+        )
+    })
+    .build()
+
+private fun localNotFoundResponse() = WebResourceResponse(
+    "text/plain",
+    "UTF-8",
+    404,
+    "Not Found",
+    mapOf("Cache-Control" to "no-store"),
+    ByteArrayInputStream("Bundled editor asset not found".toByteArray())
+)
+
+private fun blockedNetworkResponse() = WebResourceResponse(
+    "text/plain",
+    "UTF-8",
+    403,
+    "Blocked",
+    mapOf("Cache-Control" to "no-store"),
+    ByteArrayInputStream(ByteArray(0))
+)
 
 private fun installWebPageHooks(webView: WebView?) {
     val script = """
@@ -284,32 +333,6 @@ private fun installWebPageHooks(webView: WebView?) {
         })();
     """.trimIndent()
     webView?.evaluateJavascript(script, null)
-}
-
-private fun enqueueDownload(
-    context: Context,
-    url: String,
-    userAgent: String,
-    contentDisposition: String?,
-    mimeType: String?,
-    onStatus: (String) -> Unit
-) {
-    runCatching {
-        val filename = URLUtil.guessFileName(url, contentDisposition, mimeType)
-        val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle(filename)
-            .setDescription("BD Studios")
-            .setMimeType(mimeType ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(filename.substringAfterLast('.', "")))
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "BD Studios/$filename")
-        CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
-        if (userAgent.isNotBlank()) request.addRequestHeader("User-Agent", userAgent)
-        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        manager.enqueue(request)
-        onStatus("Unduhan dimulai: Download/BD Studios/$filename")
-    }.onFailure {
-        onStatus("Unduhan gagal dimulai: ${it.message ?: "periksa penyimpanan perangkat"}")
-    }
 }
 
 private class WebEditorBridge(

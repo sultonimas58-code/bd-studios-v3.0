@@ -3,6 +3,54 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+abstract class BundleWebAssetsTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val webExportDirectory: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun copyStaticExport() {
+        val exportDirectory = webExportDirectory.get().asFile
+        if (!exportDirectory.resolve("editor.html").isFile) {
+            throw GradleException("Next static export is missing out/editor.html")
+        }
+        val destination = outputDirectory.get().dir("web").asFile
+        project.delete(destination)
+        project.copy {
+            from(exportDirectory)
+            exclude("**/*.map")
+            // ONNX Runtime Web is explicitly loaded from /onnxruntime; this is Next's unused hashed duplicate.
+            exclude("_next/static/media/ort-wasm-simd-threaded.*.wasm")
+            into(destination)
+        }
+    }
+}
+
+val webRepoDir = rootProject.projectDir.parentFile
+val webExportDir = webRepoDir.resolve("out")
+val bundledWebAssetsDir = layout.buildDirectory.dir("generated/bundledWebAssets")
+
+val buildBundledWebEditor = tasks.register<Exec>("buildBundledWebEditor") {
+    workingDir(webRepoDir)
+    commandLine("npm", "run", "build")
+    inputs.file(webRepoDir.resolve("package.json"))
+    inputs.file(webRepoDir.resolve("package-lock.json"))
+    inputs.file(webRepoDir.resolve("next.config.ts"))
+    inputs.files(fileTree(webRepoDir.resolve("src")))
+    inputs.files(fileTree(webRepoDir.resolve("public")))
+    inputs.files(fileTree(webRepoDir.resolve("scripts")))
+    outputs.dir(webExportDir)
+}
+
+val packageBundledWebEditor = tasks.register<BundleWebAssetsTask>("packageBundledWebEditor") {
+    dependsOn(buildBundledWebEditor)
+    webExportDirectory.set(layout.dir(providers.provider { webExportDir }))
+    outputDirectory.set(bundledWebAssetsDir)
+}
+
 android {
     namespace = "com.bdstudios.editor"
     compileSdk = 36
@@ -11,8 +59,8 @@ android {
         applicationId = "com.bdstudios.editor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 36
-        versionName = "3.4.2"
+        versionCode = 37
+        versionName = "3.4.3"
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a")
         }
@@ -26,6 +74,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Android's default asset ignore pattern drops every underscore-prefixed directory,
+    // which would omit the Next.js runtime chunks required by the static export.
+    androidResources {
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
 }
 
 dependencies {
@@ -39,12 +94,12 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.kotlinx.coroutines.android)
 
-    implementation(libs.androidx.media3.exoplayer)
-    implementation(libs.androidx.media3.transformer)
-    implementation(libs.androidx.media3.effect)
-    implementation(libs.androidx.media3.ui)
-    implementation(libs.onnxruntime.android)
+    implementation(libs.androidx.webkit)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(packageBundledWebEditor) { task -> task.outputDirectory }
 }

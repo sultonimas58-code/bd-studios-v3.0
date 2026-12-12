@@ -162,7 +162,7 @@ private fun HomeScreen(
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text("BD Studios", color = foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("v3.4.2", color = if (isDark) AccentBlue else Color(0xFF006F91), fontSize = 12.sp)
+                    Text("v3.4.3", color = if (isDark) AccentBlue else Color(0xFF006F91), fontSize = 12.sp)
                 }
             }
             Button(
@@ -233,10 +233,10 @@ private fun SettingsScreen(
         }
         Spacer(Modifier.height(14.dp))
         SettingsSection(title = if (isEnglish) "About the app" else "Tentang aplikasi", card = card, foreground = foreground) {
-            Text("BD Studios v3.4.2", color = foreground, fontWeight = FontWeight.Bold)
+            Text("BD Studios v3.4.3", color = foreground, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
-                if (isEnglish) "A hybrid app: the home and settings screens are native Android, while the editor opens the BD Studios web editor inside the app. An internet connection is needed to load the editor and its local processing assets." else "Aplikasi hybrid: halaman utama dan pengaturan memakai Android native, sementara editor membuka editor web BD Studios di dalam aplikasi. Internet diperlukan untuk memuat editor dan aset pemrosesan lokalnya.",
+                if (isEnglish) "A hybrid app: home and settings are native Android, while the editor page and its web assets are built from this repository and bundled inside the APK. The editor does not load its page or processing assets from Vercel." else "Aplikasi hybrid: Beranda dan Settings memakai Android native, sedangkan halaman Editor beserta aset web-nya dibangun dari repo ini dan dibundel di dalam APK. Editor tidak mengambil halaman atau aset pemrosesannya dari Vercel.",
                 color = muted,
                 lineHeight = 20.sp
             )
@@ -244,7 +244,7 @@ private fun SettingsScreen(
             Text(if (isEnglish) "Video processing happens in the WebView on this device; media is not uploaded to the app server. Export files are saved to Downloads." else "Pemrosesan video berlangsung di WebView pada perangkat ini; media tidak diunggah ke server aplikasi. Hasil ekspor disimpan ke folder Download.", color = muted, lineHeight = 20.sp)
             Spacer(Modifier.height(10.dp))
             Text(
-                if (isEnglish) "The editor uses the web version and needs an internet connection. Keep the app open while rendering; download the finished file promptly." else "Editor menggunakan versi web dan memerlukan koneksi internet. Biarkan aplikasi terbuka selama rendering; segera unduh file setelah selesai.",
+                if (isEnglish) "The editor and video processing work from bundled local assets without an internet connection. Keep the app open while rendering and download the finished file promptly; exports are not stored on a server." else "Editor dan pemrosesan video memakai aset lokal di APK, tanpa koneksi internet. Biarkan aplikasi tetap terbuka selama rendering dan segera unduh hasilnya; ekspor tidak disimpan di server.",
                 color = muted,
                 lineHeight = 20.sp
             )

@@ -53,7 +53,7 @@ Core FFmpeg menggunakan lisensi GPL-2.0-or-later. Teks lisensi lengkap ada di `p
 
 ## Aplikasi Android native
 
-Repo ini juga memuat source Android BD Studios v3.4.2 di `android/`. Beranda dan Settings tetap native; halaman Editor memuat [editor web BD Studios](https://bd-studios8.vercel.app/editor) di dalam WebView. Editor membutuhkan internet untuk memuat situs dan asetnya; pemrosesan media mengikuti implementasi web dan berlangsung di perangkat. Lihat [panduan build dan audit Android](android/README.md). APK debug disimpan di [`release-apk/BD-Studios-v3.4.2-debug.apk`](release-apk/BD-Studios-v3.4.2-debug.apk); batas fitur dan status uji perangkat dijelaskan di panduan tersebut.
+Repo ini juga memuat source Android BD Studios v3.4.3 di `android/`. Beranda dan Settings tetap native; halaman Editor memakai static export dari source repo yang sama dan seluruh aset web-nya dibundel di APK pada origin lokal aman—tidak mengambil halaman Editor dari deployment Vercel saat dijalankan. Lihat [panduan build dan audit Android](android/README.md). APK debug tersimpan di [`release-apk/BD-Studios-v3.4.3-debug.apk`](release-apk/BD-Studios-v3.4.3-debug.apk); batas fitur dan status uji perangkat dijelaskan di panduan tersebut.
 
 ## Fitur fondasi BD Cut 2
 

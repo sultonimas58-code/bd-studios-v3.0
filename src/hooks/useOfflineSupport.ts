@@ -38,8 +38,11 @@ async function engineCached(): Promise<boolean> {
 export function useOfflineSupport() {
   const [state, setState] = useState<OfflineState>("unavailable");
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
+  const isBundledAndroid = typeof window !== "undefined" && "BDStudiosAndroid" in window;
 
   useEffect(() => {
+    // The Android host ships the complete static export in the APK; no PWA download/cache is needed.
+    if (isBundledAndroid) return;
     if (process.env.NODE_ENV !== "production" || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     let cancelled = false;
     const sw = navigator.serviceWorker;
@@ -101,7 +104,7 @@ export function useOfflineSupport() {
       sw.removeEventListener("controllerchange", onControllerChange);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, []);
+  }, [isBundledAndroid]);
 
   const applyUpdate = useCallback(() => {
     if (!waiting) return;
@@ -110,5 +113,5 @@ export function useOfflineSupport() {
     waiting.postMessage({ type: "skip-waiting" });
   }, [waiting]);
 
-  return { state, updateReady: waiting !== null, applyUpdate, dismissUpdate: () => setWaiting(null) };
+  return { state: isBundledAndroid ? "ready" : state, updateReady: waiting !== null, applyUpdate, dismissUpdate: () => setWaiting(null) };
 }
