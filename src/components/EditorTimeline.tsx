@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Scissors } from "lucide-react";
+import { AudioLines, Image as ImageIcon, Music, Plus, Scissors, Type } from "lucide-react";
 import { cn, formatDuration } from "@/lib/utils";
+import type { TextOverlay } from "@/lib/types";
 import { useLanguage } from "./LanguageProvider";
 
 interface Props {
@@ -13,11 +14,22 @@ interface Props {
   trimEnd: number | null;
   onSeek: (time: number) => void;
   onTrimChange: (trimStart: number, trimEnd: number | null) => void;
+  texts: TextOverlay[];
+  selectedTextId: string | null;
+  onSelectText: (id: string | null) => void;
+  onUpdateText: (id: string, updates: Partial<TextOverlay>) => void;
+  onAddText: () => void;
+  hasImageOverlay: boolean;
+  onOpenOverlay: () => void;
+  hasMusic: boolean;
+  musicName?: string;
+  onOpenAudio: () => void;
   /** Filmstrip generation is heavy on device: keep it off until the clip is ready. */
   enabled?: boolean;
 }
 
 const FRAME_COUNT = 8;
+const MIN_SPAN = 0.2; // seconds; shortest text clip
 
 /** Extracts evenly spaced frames from the clip for the filmstrip. */
 function useFilmstrip(file: File | null, duration: number, enabled: boolean) {
@@ -83,6 +95,18 @@ function useFilmstrip(file: File | null, duration: number, enabled: boolean) {
   return frames;
 }
 
+type Drag =
+  | { kind: "seek" }
+  | { kind: "trim-start" }
+  | { kind: "trim-end" }
+  | {
+      kind: "text-move" | "text-start" | "text-end";
+      id: string;
+      origStart: number;
+      origEnd: number;
+      originTime: number;
+    };
+
 export default function EditorTimeline({
   file,
   duration,
@@ -91,11 +115,21 @@ export default function EditorTimeline({
   trimEnd,
   onSeek,
   onTrimChange,
+  texts,
+  selectedTextId,
+  onSelectText,
+  onUpdateText,
+  onAddText,
+  hasImageOverlay,
+  onOpenOverlay,
+  hasMusic,
+  musicName,
+  onOpenAudio,
   enabled = true,
 }: Props) {
   const { text } = useLanguage();
   const trackRef = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState<"seek" | "start" | "end" | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
   const frames = useFilmstrip(file, duration, enabled && !!file);
 
   const end = trimEnd ?? duration;
@@ -114,26 +148,52 @@ export default function EditorTimeline({
 
   const applyDrag = useCallback(
     (clientX: number) => {
+      if (!drag) return;
       const time = timeFromClientX(clientX);
-      if (dragging === "start") {
-        const nextStart = Math.min(time, Math.max(end - 0.1, 0));
+      if (drag.kind === "trim-start") {
+        const nextStart = Math.min(time, Math.max(end - MIN_SPAN, 0));
         onTrimChange(nextStart, trimEnd);
         onSeek(nextStart);
-      } else if (dragging === "end") {
-        const nextEnd = Math.max(time, trimStart + 0.1);
+        return;
+      }
+      if (drag.kind === "trim-end") {
+        const nextEnd = Math.max(time, trimStart + MIN_SPAN);
         onTrimChange(trimStart, nextEnd >= total - 0.05 ? null : nextEnd);
         onSeek(nextEnd);
-      } else {
-        onSeek(Math.min(Math.max(time, trimStart), end));
+        return;
       }
+      if (drag.kind === "seek") {
+        onSeek(Math.min(Math.max(time, trimStart), end));
+        return;
+      }
+
+      // Text clips: move the whole bar, or drag one of its edges.
+      const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+      let start = drag.origStart;
+      let stop = drag.origEnd;
+      if (drag.kind === "text-move") {
+        const shift = time - drag.originTime;
+        const span = drag.origEnd - drag.origStart;
+        start = clamp(drag.origStart + shift, 0, Math.max(total - span, 0));
+        stop = start + span;
+      } else if (drag.kind === "text-start") {
+        start = clamp(time, 0, drag.origEnd - MIN_SPAN);
+      } else {
+        stop = clamp(time, drag.origStart + MIN_SPAN, total);
+      }
+      onUpdateText(drag.id, {
+        start: Math.round(start * 10) / 10,
+        end: Math.round(stop * 10) / 10,
+      });
+      onSeek(clamp(time, 0, total));
     },
-    [dragging, end, onSeek, onTrimChange, timeFromClientX, total, trimEnd, trimStart]
+    [drag, end, onSeek, onTrimChange, onUpdateText, timeFromClientX, total, trimEnd, trimStart]
   );
 
   useEffect(() => {
-    if (!dragging) return;
+    if (!drag) return;
     const move = (event: PointerEvent) => applyDrag(event.clientX);
-    const up = () => setDragging(null);
+    const up = () => setDrag(null);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
@@ -142,12 +202,16 @@ export default function EditorTimeline({
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-  }, [applyDrag, dragging]);
+  }, [applyDrag, drag]);
 
   if (!file) return null;
 
   const pct = (value: number) => (total > 0 ? Math.min(Math.max((value / total) * 100, 0), 100) : 0);
-  const playhead = pct(Math.min(Math.max(currentTime, 0), total || 0));
+  const playhead = pct(Math.min(Math.max(currentTime, 0), total));
+  const barStyle = (start: number, stop: number) => ({
+    left: `${pct(start)}%`,
+    width: `${Math.max(pct(stop) - pct(start), 0.8)}%`,
+  });
 
   return (
     <section aria-label={text("Timeline", "Timeline")} className="bd-timeline">
@@ -155,71 +219,199 @@ export default function EditorTimeline({
         <span className="bd-timeline-title">
           <Scissors size={13} aria-hidden="true" /> {text("Timeline", "Timeline")}
         </span>
-        <span className="bd-timeline-time">
-          {formatDuration(Math.min(currentTime, total))} / {formatDuration(total)}
-        </span>
+        <div className="bd-timeline-actions">
+          <button type="button" className="bd-timeline-add" onClick={onAddText}>
+            <Plus size={13} aria-hidden="true" /> {text("Tambah teks", "Add text")}
+          </button>
+          <button
+            type="button"
+            className={cn("bd-timeline-add", hasImageOverlay && "is-on")}
+            onClick={onOpenOverlay}
+          >
+            <ImageIcon size={13} aria-hidden="true" /> {text("Gambar", "Image")}
+          </button>
+          <span className="bd-timeline-time">
+            {formatDuration(Math.min(currentTime, total))} / {formatDuration(total)}
+          </span>
+        </div>
       </div>
 
-      <div
-        ref={trackRef}
-        className="bd-timeline-track"
-        role="slider"
-        tabIndex={0}
-        aria-label={text("Posisi pemutaran", "Playback position")}
-        aria-valuemin={0}
-        aria-valuemax={Math.round(total * 10) / 10}
-        aria-valuenow={Math.round(Math.min(currentTime, total) * 10) / 10}
-        onPointerDown={(event) => {
-          setDragging("seek");
-          applyDrag(event.clientX);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowRight") onSeek(Math.min(currentTime + 1, end));
-          if (event.key === "ArrowLeft") onSeek(Math.max(currentTime - 1, 0));
-        }}
-      >
-        <div className="bd-timeline-frames" aria-hidden="true">
-          {frames.length > 0 ? (
-            frames.map((frame, index) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={index} src={frame} alt="" draggable={false} />
-            ))
-          ) : (
-            <span className="bd-timeline-placeholder">
-              {enabled ? text("Menyiapkan pratinjau…", "Preparing preview…") : text("Timeline", "Timeline")}
-            </span>
-          )}
+      <div className="bd-timeline-body">
+        <div className="bd-timeline-labels" aria-hidden="true">
+          <span>{text("Teks", "Text")}</span>
+          <span>{text("Gambar", "Image")}</span>
+          <span>{text("Audio", "Audio")}</span>
+          <span>{text("Video", "Video")}</span>
         </div>
 
-        <div className="bd-timeline-dim" style={{ left: 0, width: `${pct(trimStart)}%` }} aria-hidden="true" />
         <div
-          className="bd-timeline-dim"
-          style={{ right: 0, width: `${100 - pct(end)}%` }}
-          aria-hidden="true"
-        />
-
-        <button
-          type="button"
-          className={cn("bd-timeline-handle", dragging === "start" && "is-active")}
-          style={{ left: `${pct(trimStart)}%` }}
-          aria-label={text("Geser awal trim", "Drag trim start")}
+          ref={trackRef}
+          className="bd-timeline-tracks"
           onPointerDown={(event) => {
-            event.stopPropagation();
-            setDragging("start");
+            if (event.target !== event.currentTarget) return;
+            setDrag({ kind: "seek" });
+            applyDrag(event.clientX);
           }}
-        />
-        <button
-          type="button"
-          className={cn("bd-timeline-handle", dragging === "end" && "is-active")}
-          style={{ left: `${pct(end)}%` }}
-          aria-label={text("Geser akhir trim", "Drag trim end")}
-          onPointerDown={(event) => {
-            event.stopPropagation();
-            setDragging("end");
-          }}
-        />
+        >
+          {/* Text track: one draggable bar per text item. */}
+          <div className="bd-track bd-track-text" role="group" aria-label={text("Track teks", "Text track")}>
+            {texts.length === 0 && (
+              <button type="button" className="bd-track-empty" onClick={onAddText}>
+                <Plus size={12} aria-hidden="true" /> {text("Tambah teks", "Add text")}
+              </button>
+            )}
+            {texts.map((overlay) => {
+              const start = overlay.start ?? 0;
+              const stop = overlay.end ?? total;
+              const selected = overlay.id === selectedTextId;
+              return (
+                <div
+                  key={overlay.id}
+                  className={cn("bd-clip bd-clip-text", selected && "is-selected")}
+                  style={barStyle(start, stop)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={text(
+                    `Teks “${overlay.text}” dari ${formatDuration(start)} sampai ${formatDuration(stop)}`,
+                    `Text “${overlay.text}” from ${formatDuration(start)} to ${formatDuration(stop)}`
+                  )}
+                  onPointerDown={(event) => {
+                    event.stopPropagation();
+                    onSelectText(overlay.id);
+                    setDrag({
+                      kind: "text-move",
+                      id: overlay.id,
+                      origStart: start,
+                      origEnd: stop,
+                      originTime: timeFromClientX(event.clientX),
+                    });
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onSelectText(overlay.id);
+                    }
+                    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                      const delta = event.key === "ArrowRight" ? 0.1 : -0.1;
+                      const span = stop - start;
+                      const nextStart = Math.min(Math.max(start + delta, 0), Math.max(total - span, 0));
+                      onUpdateText(overlay.id, {
+                        start: Math.round(nextStart * 10) / 10,
+                        end: Math.round((nextStart + span) * 10) / 10,
+                      });
+                    }
+                  }}
+                >
+                  <Type size={11} aria-hidden="true" />
+                  <span className="bd-clip-label">{overlay.text || text("(kosong)", "(empty)")}</span>
+                  <span
+                    className="bd-clip-handle is-start"
+                    role="presentation"
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      onSelectText(overlay.id);
+                      setDrag({
+                        kind: "text-start",
+                        id: overlay.id,
+                        origStart: start,
+                        origEnd: stop,
+                        originTime: start,
+                      });
+                    }}
+                  />
+                  <span
+                    className="bd-clip-handle is-end"
+                    role="presentation"
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      onSelectText(overlay.id);
+                      setDrag({
+                        kind: "text-end",
+                        id: overlay.id,
+                        origStart: start,
+                        origEnd: stop,
+                        originTime: stop,
+                      });
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
 
-        <div className="bd-timeline-playhead" style={{ left: `${playhead}%` }} aria-hidden="true" />
+          {/* Image overlay track: one bar for the whole clip. */}
+          <div className="bd-track bd-track-overlay" role="group" aria-label={text("Track overlay gambar", "Image overlay track")}>
+            {hasImageOverlay ? (
+              <button
+                type="button"
+                className="bd-clip bd-clip-overlay"
+                style={barStyle(0, total)}
+                onClick={onOpenOverlay}
+              >
+                <ImageIcon size={11} aria-hidden="true" />
+                <span className="bd-clip-label">{text("Overlay gambar", "Image overlay")}</span>
+              </button>
+            ) : (
+              <button type="button" className="bd-track-empty" onClick={onOpenOverlay}>
+                <ImageIcon size={12} aria-hidden="true" /> {text("Tambah gambar", "Add image")}
+              </button>
+            )}
+          </div>
+
+          {/* Audio track: soundtrack bar, or a shortcut to add music. */}
+          <div className="bd-track bd-track-audio" role="group" aria-label={text("Track audio", "Audio track")}>
+            {hasMusic ? (
+              <button type="button" className="bd-clip bd-clip-audio" style={barStyle(0, total)} onClick={onOpenAudio}>
+                <AudioLines size={11} aria-hidden="true" />
+                <span className="bd-clip-label">{musicName || text("Soundtrack", "Soundtrack")}</span>
+              </button>
+            ) : (
+              <button type="button" className="bd-track-empty" onClick={onOpenAudio}>
+                <Music size={12} aria-hidden="true" /> {text("Tambah musik", "Add music")}
+              </button>
+            )}
+          </div>
+
+          {/* Video track: filmstrip with trim handles. */}
+          <div className="bd-track bd-track-video">
+            <div className="bd-timeline-frames" aria-hidden="true">
+              {frames.length > 0 ? (
+                frames.map((frame, index) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={index} src={frame} alt="" draggable={false} />
+                ))
+              ) : (
+                <span className="bd-timeline-placeholder">
+                  {enabled ? text("Menyiapkan pratinjau…", "Preparing preview…") : text("Timeline", "Timeline")}
+                </span>
+              )}
+            </div>
+            <div className="bd-timeline-dim" style={{ left: 0, width: `${pct(trimStart)}%` }} aria-hidden="true" />
+            <div className="bd-timeline-dim" style={{ right: 0, width: `${100 - pct(end)}%` }} aria-hidden="true" />
+            <button
+              type="button"
+              className={cn("bd-timeline-handle", drag?.kind === "trim-start" && "is-active")}
+              style={{ left: `${pct(trimStart)}%` }}
+              aria-label={text("Geser awal trim", "Drag trim start")}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                setDrag({ kind: "trim-start" });
+              }}
+            />
+            <button
+              type="button"
+              className={cn("bd-timeline-handle", drag?.kind === "trim-end" && "is-active")}
+              style={{ left: `${pct(end)}%` }}
+              aria-label={text("Geser akhir trim", "Drag trim end")}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                setDrag({ kind: "trim-end" });
+              }}
+            />
+          </div>
+
+          <div className="bd-timeline-playhead" style={{ left: `${playhead}%` }} aria-hidden="true" />
+        </div>
       </div>
     </section>
   );

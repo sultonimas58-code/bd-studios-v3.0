@@ -67,6 +67,7 @@ import { useAppHeader } from "./AppHeader";
 import SubtitleControl from "./SubtitleControl";
 import EditorToolDock, { type EditorToolLabel, type PanelTarget } from "./EditorToolDock";
 import EditorTimeline from "./EditorTimeline";
+import { createDefaultTextOverlay } from "@/lib/text-overlay";
 import { useLanguage } from "./LanguageProvider";
 
 /**
@@ -602,6 +603,27 @@ export default function VideoEditor() {
                       setPreviewTime(time);
                     }}
                     onTrimChange={(start, end) => updateRecipe({ trimStart: start, trimEnd: end })}
+                    texts={recipe.textOverlays ?? []}
+                    selectedTextId={selectedTextId}
+                    onSelectText={setSelectedTextId}
+                    onUpdateText={handleUpdateTextOverlay}
+                    onAddText={() => {
+                      const start = Math.min(previewTime, Math.max(duration - 0.2, 0));
+                      const overlay = {
+                        ...createDefaultTextOverlay(),
+                        text: text("Teks baru", "New text"),
+                        start,
+                        end: Math.min(start + 3, duration || start + 3),
+                      };
+                      updateRecipe({ textOverlays: [...(recipe.textOverlays ?? []), overlay] });
+                      setSelectedTextId(overlay.id);
+                      openToolPanel("text", "Teks");
+                    }}
+                    hasImageOverlay={!!overlayFile}
+                    onOpenOverlay={() => openToolPanel("overlay", "Overlay")}
+                    hasMusic={!!musicFile}
+                    musicName={musicFile?.name}
+                    onOpenAudio={() => openToolPanel("audio", "Musik")}
                   />
                 </>
               )}

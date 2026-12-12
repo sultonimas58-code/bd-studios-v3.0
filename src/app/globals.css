@@ -1330,3 +1330,53 @@ html[data-native-android="true"] {
   position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px;
   background: #fff; box-shadow: 0 0 6px rgba(0, 0, 0, .7); pointer-events: none;
 }
+
+/* Multi-track timeline: text bars, image overlay bar, video filmstrip. */
+.bd-timeline-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.bd-timeline-add {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--text); font-size: 11px; font-weight: 600;
+}
+.bd-timeline-add.is-on { border-color: var(--accent); color: var(--accent); }
+.bd-timeline-body { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 6px; }
+.bd-timeline-labels {
+  display: grid; grid-template-rows: 30px 24px 24px 56px; gap: 4px;
+  align-items: center; color: var(--muted); font-size: 9px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.bd-timeline-tracks {
+  position: relative; display: grid; grid-template-rows: 30px 24px 24px 56px; gap: 4px;
+  touch-action: none; user-select: none;
+}
+.bd-track {
+  position: relative; overflow: hidden; border: 1px solid var(--viewer-frame);
+  border-radius: 4px; background: var(--viewer);
+}
+.bd-track-text { background: rgba(255, 255, 255, .03); }
+.bd-track-empty {
+  position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  border: 1px dashed var(--border); border-radius: 4px; background: transparent;
+  color: var(--muted); font-size: 10px;
+}
+.bd-clip {
+  position: absolute; top: 2px; bottom: 2px; display: inline-flex; align-items: center; gap: 5px;
+  min-width: 14px; padding: 0 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 4px; background: rgba(122, 72, 220, .55); color: #fff; font-size: 10px;
+  text-align: left; white-space: nowrap;
+}
+.bd-clip.is-selected { border-color: #fff; background: rgba(145, 92, 246, .8); box-shadow: 0 0 0 1px #fff inset; }
+.bd-clip-label { overflow: hidden; text-overflow: ellipsis; }
+.bd-clip-text { cursor: grab; }
+.bd-clip-text:active { cursor: grabbing; }
+.bd-clip-overlay { background: rgba(30, 130, 180, .55); }
+.bd-clip-handle {
+  position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize;
+  background: rgba(255, 255, 255, .35);
+}
+.bd-clip-handle.is-start { left: 0; border-radius: 4px 0 0 4px; }
+.bd-clip-handle.is-end { right: 0; border-radius: 0 4px 4px 0; }
+.bd-timeline-playhead { top: 0; bottom: 0; }
+
+.bd-clip-audio { background: rgba(40, 150, 100, .55); }
+.bd-track-audio { background: rgba(255, 255, 255, .02); }
