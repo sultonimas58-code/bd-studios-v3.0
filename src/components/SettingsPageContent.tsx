@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Globe2, Moon, ShieldCheck, Sun, WandSparkles } from "lucide-react";
+import { ArrowLeft, Globe2, Instagram, Moon, ShieldCheck, Sun, WandSparkles } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useTheme } from "@/components/ThemeProvider";
-
-const APP_VERSION = "3.3.0";
+import {
+  APP_COPYRIGHT,
+  APP_VERSION,
+  CONTACT_INSTAGRAM,
+  CONTACT_INSTAGRAM_HANDLE,
+  CREATOR_FULL_NAME,
+  CREATOR_NAME,
+} from "@/lib/appInfo";
 
 export default function SettingsPageContent() {
   const { language, setLanguage } = useLanguage();
@@ -15,7 +21,7 @@ export default function SettingsPageContent() {
   return (
     <div className="bd-settings-page">
       <Link href="/" className="bd-back-link">
-        <ArrowLeft size={19} aria-hidden="true" /> {en ? "Back to home" : "Kembali ke Beranda"}
+        <ArrowLeft size={19} aria-hidden="true" /> {en ? "Back" : "Kembali"}
       </Link>
 
       <section className="bd-settings-card" aria-labelledby="settings-title">
@@ -64,8 +70,8 @@ export default function SettingsPageContent() {
           <h2>{en ? "About the app" : "Tentang Aplikasi"}</h2>
           <p>
             {en
-              ? "BD Studios Apps is a browser-based video editor. You can trim clips, adjust color, add text and overlays, set output size, and export a video up to 1080p."
-              : "BD Studios Apps adalah editor video berbasis browser. Anda dapat memotong klip, mengatur warna, menambahkan teks dan overlay, memilih ukuran keluaran, lalu mengekspor video hingga 1080p."}
+              ? "BD Studios Apps is a video editor by Bang D'Jack (Muhammad Zakaria Sultoni) of BD Studios Blitar. Trim clips, adjust color, add text and overlays, set the output size, and export a video up to 1080p directly on your device."
+              : "BD Studios Apps adalah editor video karya Bang D'Jack (Muhammad Zakaria Sultoni) dari BD Studios Blitar. Potong klip, atur warna, tambahkan teks dan overlay, pilih ukuran keluaran, lalu ekspor video hingga 1080p langsung di perangkat Anda."}
           </p>
 
           <div className="bd-about-detail">
@@ -74,8 +80,8 @@ export default function SettingsPageContent() {
               <h3>{en ? "AI and processing" : "AI dan pemrosesan"}</h3>
               <p>
                 {en
-                  ? "Optional Real-ESRGAN AI clarity enhancement runs frame by frame in your browser using locally bundled model/runtime files. Noise reduction and sharpening are applied during export. AI processing can take much longer and depends on browser/device support."
-                  : "Peningkatan kejernihan AI Real-ESRGAN bersifat opsional dan memproses video per bingkai di browser menggunakan model serta runtime lokal. Pengurangan noise dan penajaman diterapkan saat ekspor. Proses AI dapat memakan waktu lebih lama dan bergantung pada dukungan browser/perangkat."}
+                  ? "Optional Real-ESRGAN AI clarity enhancement runs frame by frame on your device using locally bundled model/runtime files. Noise reduction and sharpening are applied during export. AI processing can take much longer and depends on device support."
+                  : "Peningkatan kejernihan AI Real-ESRGAN bersifat opsional dan memproses video per bingkai di perangkat menggunakan model serta runtime lokal. Pengurangan noise dan penajaman diterapkan saat ekspor. Proses AI dapat memakan waktu lebih lama dan bergantung pada dukungan perangkat."}
               </p>
             </div>
           </div>
@@ -86,18 +92,38 @@ export default function SettingsPageContent() {
               <h3>{en ? "Privacy and system" : "Privasi dan sistem"}</h3>
               <p>
                 {en
-                  ? "Video and audio are processed locally in your browser with FFmpeg.wasm. BD Studios Apps does not upload or store your media on its server. Exported files are temporary browser downloads—download the result promptly and keep the screen on while rendering."
-                  : "Video dan audio diproses secara lokal di browser menggunakan FFmpeg.wasm. BD Studios Apps tidak mengunggah atau menyimpan media Anda di server. Hasil ekspor adalah unduhan sementara dari browser—segera unduh hasilnya dan biarkan layar tetap menyala selama proses render."}
+                  ? "Video and audio are processed locally with FFmpeg.wasm. BD Studios Apps does not upload or store your media on a server. Exported files are saved to your device's Downloads folder—download the result promptly and keep the screen on while rendering."
+                  : "Video dan audio diproses secara lokal menggunakan FFmpeg.wasm. BD Studios Apps tidak mengunggah atau menyimpan media Anda di server. Hasil ekspor disimpan ke folder Download perangkat—segera unduh hasilnya dan biarkan layar tetap menyala selama proses render."}
               </p>
             </div>
           </div>
 
+          <div className="bd-settings-contact">
+            <h2>Contact Us</h2>
+            <p>
+              {en
+                ? "Have feedback or suggestions for BD Studios Apps? Reach us on Instagram."
+                : "Ada saran atau masukan untuk BD Studios Apps? Hubungi kami melalui Instagram."}
+            </p>
+            <a
+              className="bd-instagram-link"
+              href={CONTACT_INSTAGRAM}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Instagram ${CONTACT_INSTAGRAM_HANDLE}`}
+            >
+              <span className="bd-instagram-icon"><Instagram size={18} aria-hidden="true" /></span>
+              <span><small>Instagram</small><strong>{CONTACT_INSTAGRAM_HANDLE}</strong></span>
+            </a>
+          </div>
+
           <div className="bd-creator-credit">
             <span>{en ? "Creator" : "Pencipta"}</span>
-            <strong>Bang D’Jack</strong>
-            <small>Muhammad Zakaria Sultoni</small>
+            <strong>{CREATOR_NAME}</strong>
+            <small>{CREATOR_FULL_NAME}</small>
           </div>
-          <p className="bd-version-note">BD Studios Blitar · © 2026 · v{APP_VERSION}</p>
+          <p className="bd-version-note">BD Studios Blitar · v{APP_VERSION}</p>
+          <p className="bd-copyright-note">{APP_COPYRIGHT}</p>
         </div>
       </section>
     </div>

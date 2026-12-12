@@ -45,6 +45,31 @@ npm run build
 `vercel.json` menetapkan perintah install `npm ci`, build `npm run build`, dan header keamanan/cache. `next.config.ts` mengaktifkan Next.js static export (`output: "export"`) dan menghasilkan situs di `out/`. Saat menghubungkan repo di Vercel, gunakan framework preset Next.js dan biarkan platform mendeteksi hasil build; jangan set Output Directory kustom ke `out`, karena itu dapat membuat Vercel mencari `routes-manifest.json` yang memang tidak menjadi bagian dari static export. Pemrosesan media lokal tidak memerlukan server, database, login, atau secret environment variable.
 Skrip build juga menyalin asset ONNX Runtime Web yang dipin ke `public/` dan menyiapkan manifest service worker di output statis.
 
+## Aplikasi Android (APK)
+
+APK BD Studios dibangun dari kode web yang sama dengan pola BD Cut 2: static export Next.js dibungkus **Capacitor 8** (`com.bdstudios.app`) dan dikompilasi dengan Gradle. Tiga layar mengikuti alur aplikasi ponsel:
+
+- **Halaman utama** — header berisi nama aplikasi dan versi di kiri serta tombol pengaturan di kanan, dengan satu tombol **Mulai** di tengah.
+- **Ruang Editor** — tombol kembali di kiri atas, label "Ruang Editor" di sampingnya, lalu ruang kerja editor seperti versi web.
+- **Pengaturan** — tombol kembali di kiri atas, pengaturan bahasa/tema, keterangan aplikasi, kontak kreator, dan copyright. Tidak ada footer di layar mana pun; copyright hanya muncul di Pengaturan.
+
+Untuk membangun APK debug:
+
+```bash
+npm ci
+npm run android:apk
+```
+
+Hasilnya ada di `android/app/build/outputs/apk/debug/app-debug.apk`. APK siap pasang tersedia di [releases/BD-Studios-v3.3-debug.apk](releases/BD-Studios-v3.3-debug.apk) (sekitar 48 MB, package `com.bdstudios.app`, ditandatangani sertifikat debug).
+
+SHA-256 APK:
+
+```text
+c6619cddebf4eab7144174abb83bdd4e7635d03f950304c8ea4f3eafb80221a3
+```
+
+Prasyarat JDK dan Android SDK, langkah build, plugin penyimpanan `MediaSaver`, serta pemecahan masalah dijelaskan di [docs/ANDROID_APK.md](docs/ANDROID_APK.md).
+
 ## Aset runtime lokal
 
 Core FFmpeg.wasm single-thread dan multi-thread versi 0.12.10, worker, serta berkas WASM tersedia di `public/ffmpeg/`. Ekspor tidak mengunduh core FFmpeg dari CDN. Seluruh isi `public/ffmpeg/` berukuran sekitar 62,2 MiB (65,2 MB desimal); hosting perlu menyediakan ruang dan bandwidth yang memadai. AI model ONNX, runtime WASM, font, dan logo juga disajikan dari aset repo.

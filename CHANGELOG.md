@@ -8,10 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Initial placeholder for upcoming feature and bug-fix notes.
+- Android APK build for BD Studios (`com.bdstudios.app`) using Capacitor 8, with a native `MediaSaver` plugin that writes exports to `Downloads/BD Studios/`.
+- Android launcher icons and splash screens generated from the official BD Studios logo.
+- Build guide in `docs/ANDROID_APK.md` and the `android:sync`, `android:apk`, and `android:open` npm scripts.
 
 ### Changed
-- Refined documentation and release tracking structure.
+- Home screen now shows only the app name and version in the header, a settings button, and the "Mulai" button.
+- Editor header shows a back button beside the "Ruang Editor" label.
+- Settings screen carries the app information, creator contact, and copyright; the footer was removed from every screen.
+- Static export uses trailing slashes so every route works from the APK's local WebView server.
 
 ### Fixed
 - No changes released yet for this version.

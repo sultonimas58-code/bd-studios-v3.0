@@ -1180,6 +1180,8 @@ html[data-native-android="true"] [id] {
 .bd-home-brand-copy small { border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 3px 7px; color: rgba(255,255,255,.78); font-size: 9px; letter-spacing: .04em; }
 .bd-home-settings { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; background: rgba(18,7,55,.48); color: #fff; transition: transform .16s ease, background .16s ease; }
 .bd-home-settings:hover { transform: rotate(12deg); background: rgba(124,37,236,.56); }
+.bd-home-simple { display: grid; width: 100%; min-height: min(820px, calc(100svh - 76px)); place-items: center; padding: clamp(28px, 6vw, 74px) clamp(18px, 5vw, 60px); }
+.bd-home-start { margin-top: 0; }
 .bd-home-hero { position: relative; display: grid; width: min(100%, 1180px); min-height: min(820px, calc(100svh - 76px)); grid-template-columns: minmax(0, 1fr) minmax(270px, .92fr); align-items: center; gap: clamp(18px, 5vw, 72px); margin: 0 auto; padding: clamp(28px, 6vw, 74px) clamp(18px, 5vw, 60px); }
 .bd-home-orbit { position: absolute; z-index: 0; pointer-events: none; border: 1px solid rgba(216, 157, 255, .19); border-radius: 50%; }
 .bd-home-orbit-one { top: 9%; right: -13%; width: min(56vw, 650px); aspect-ratio: 1; box-shadow: 0 0 80px rgba(141, 43, 244, .18), inset 0 0 50px rgba(141, 43, 244, .08); }
@@ -1224,10 +1226,16 @@ html[data-native-android="true"] [id] {
 .bd-creator-credit span,.bd-creator-credit small,.bd-version-note { color: var(--muted); font-size: 12px; }
 .bd-creator-credit strong { font-size: 16px; }
 .bd-version-note { margin-top: 14px !important; }
+.bd-settings-contact { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 20px; }
+.bd-settings-contact h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.bd-settings-contact > p { margin: 8px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.7; }
+.bd-settings-contact .bd-instagram-link { margin-top: 14px; }
+.bd-copyright-note { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 
 @media (max-width: 720px) {
   .bd-home-header { min-height: 66px; }
   .bd-home-logo { width: 42px; height: 42px; }
+  .bd-home-simple { min-height: calc(100svh - 66px); }
   .bd-home-hero { min-height: calc(100svh - 66px); grid-template-columns: 1fr; gap: 22px; align-content: center; padding-block: 26px 48px; text-align: center; }
   .bd-home-film-art { width: min(61vw, 315px); }
   .bd-home-copy { justify-self: center; }

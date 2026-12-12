@@ -49,6 +49,7 @@ import {
   Files,
   Combine,
   House,
+  ArrowLeft,
   Image as ImageIcon,
   ShieldCheck,
 } from "lucide-react";
@@ -527,10 +528,12 @@ export default function VideoEditor() {
           file && "max-lg:pb-28"
         )}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <Link href="/" className="btn btn-ghost btn-sm">← Kembali ke Beranda</Link>
-          <h1 className="text-base font-semibold sm:text-lg">Ruang Kerja Editor</h1>
-        </div>
+        <header className="mb-4 flex items-center gap-2">
+          <Link href="/" className="btn btn-ghost btn-sm" aria-label="Kembali ke Beranda" title="Kembali">
+            <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
+          <h1 className="text-base font-semibold sm:text-lg">Ruang Editor</h1>
+        </header>
 
         <div className="grid grid-cols-1 gap-5 lg:items-start lg:gap-5">
           {/* ── Workspace: preview first, then the tools that change it ── */}
