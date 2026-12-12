@@ -32,6 +32,13 @@ interface Props {
   cropEditor?: { ratio: number | null; onChange: (crop: CropRect) => void } | null;
   /** Playback position, for the timeline under the preview. */
   onTimeUpdate?: (time: number) => void;
+  /** Ordered clips played back to back without merging (first one is `file`). */
+  playlist?: File[] | null;
+  /** Global start time of each playlist clip. */
+  clipStarts?: number[];
+  onClipChange?: (index: number) => void;
+  /** Ask the preview to jump to a global timeline position. */
+  seekRequest?: { index: number; time: number; nonce: number } | null;
 }
 
 export default function VideoPreview({
@@ -48,11 +55,19 @@ export default function VideoPreview({
   multiTrackVideoRefs,
   cropEditor = null,
   onTimeUpdate,
+  playlist = null,
+  clipStarts,
+  onClipChange,
+  seekRequest = null,
 }: Props) {
   const { text } = useLanguage();
   const lastId = useRef(0);
   const urlRef = useRef<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const pendingSeek = useRef<number | null>(null);
+  const activeFile = playlist && playlist.length > 0 ? playlist[Math.min(activeIndex, playlist.length - 1)]! : file;
+  const timeOffset = clipStarts?.[activeIndex] ?? 0;
   const [mediaDuration, setMediaDuration] = useState(0);
   const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | null>(null);
   const [reversePlaying, setReversePlaying] = useState(false);
@@ -145,7 +160,7 @@ export default function VideoPreview({
   }, [videoRef]);
 
   useEffect(() => {
-    if (!file) return;
+    if (!activeFile) return;
 
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     // Part of the same object-URL/video-element imperative lifecycle below
@@ -153,7 +168,7 @@ export default function VideoPreview({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoading(true);
     const id = ++lastId.current;
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(activeFile);
 
     if (urlRef.current) {
       URL.revokeObjectURL(urlRef.current);
@@ -168,6 +183,11 @@ export default function VideoPreview({
 
     const handleLoaded = () => {
       if (lastId.current !== id) return;
+      if (pendingSeek.current !== null) {
+        video.currentTime = pendingSeek.current;
+        pendingSeek.current = null;
+        return;
+      }
       if (!reverseRef.current) video.play().catch(() => {});
     };
 
@@ -192,7 +212,29 @@ export default function VideoPreview({
         urlRef.current = null;
       }
     };
-  }, [file, videoRef]);
+  }, [activeFile, videoRef]);
+
+  // Playlist: a seek request picks the clip and the local position.
+  useEffect(() => {
+    if (!seekRequest) return;
+    if (seekRequest.index !== activeIndex) {
+      pendingSeek.current = seekRequest.time;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveIndex(seekRequest.index);
+      return;
+    }
+    const video = videoRef.current;
+    if (video) video.currentTime = seekRequest.time;
+    // Only a new request (nonce) should seek.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seekRequest?.nonce]);
+
+  // A new playlist (or a reordered one) starts from its first clip.
+  const playlistKey = playlist?.map((clip) => `${clip.name}:${clip.size}:${clip.lastModified}`).join("|") ?? "";
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setActiveIndex(0);
+  }, [playlistKey]);
 
   // Phase 1 MVP: Setup multi-track video sources
   useEffect(() => {
@@ -591,12 +633,19 @@ export default function VideoPreview({
             if (videoWidth > 0 && videoHeight > 0) setSourceRatio(videoWidth / videoHeight);
             setMediaDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0);
             setReversePlayhead(e.currentTarget.currentTime || 0);
-            onTimeUpdate?.(e.currentTarget.currentTime || 0);
+            onTimeUpdate?.(timeOffset + (e.currentTarget.currentTime || 0));
             setIsLoading(false);
           }}
           onTimeUpdate={(event) => {
             setReversePlayhead(event.currentTarget.currentTime);
-            onTimeUpdate?.(event.currentTarget.currentTime);
+            onTimeUpdate?.(timeOffset + event.currentTarget.currentTime);
+          }}
+          onEnded={() => {
+            if (playlist && activeIndex < playlist.length - 1) {
+              const next = activeIndex + 1;
+              setActiveIndex(next);
+              onClipChange?.(next);
+            }
           }}
           onPlay={() => setForwardPlaying(true)}
           onPause={() => setForwardPlaying(false)}
@@ -714,6 +763,7 @@ export default function VideoPreview({
             >
               <DraggableTextOverlays
                 recipe={recipe}
+                timeOffset={timeOffset}
                 containerWidth={frameWidth}
                 containerHeight={frameHeight}
                 scale={frameWidth / resolveOutputSize(recipe).width}

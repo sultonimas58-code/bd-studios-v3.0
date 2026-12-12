@@ -867,7 +867,7 @@ html[data-native-android="true"] body {
 
 html[data-native-android="true"] header {
   border-color: var(--border);
-  background: rgba(8, 9, 14, 0.96);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
 }
 
 html[data-native-android="true"] .panel {
@@ -1400,3 +1400,23 @@ html[data-native-android="true"] {
 }
 .bd-clipbar-btn:disabled { opacity: .35; }
 .bd-clipbar-note { color: var(--muted); font-size: 10px; }
+
+/* Home screen follows the app theme: white in light mode, deep purple in dark. */
+html:not(.dark) .bd-home-shell { color: var(--text); background: #ffffff; }
+html:not(.dark) .bd-home-header { border-bottom-color: var(--border); background: rgba(255, 255, 255, .86); }
+html:not(.dark) .bd-home-brand { color: var(--text); }
+html:not(.dark) .bd-home-brand-copy small { border-color: var(--border); color: var(--muted); }
+html:not(.dark) .bd-home-settings { border-color: var(--border); background: var(--surface); color: var(--text); }
+html:not(.dark) .bd-home-settings:hover { background: var(--surface-2); }
+html:not(.dark) .bd-home-simple { background: transparent; }
+
+/* Ready-made filter gallery. */
+.bd-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bd-filter-chip {
+  display: grid; gap: 4px; min-width: 0; padding: 4px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 9px; font-weight: 600;
+  text-align: center; overflow: hidden;
+}
+.bd-filter-chip.is-active { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent) inset; }
+.bd-filter-swatch { display: block; width: 100%; aspect-ratio: 1; border-radius: 5px; }
+.bd-filter-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

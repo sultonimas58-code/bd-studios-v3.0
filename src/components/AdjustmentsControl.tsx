@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { autoAdjustColor } from "@/lib/autoAdjust";
 import { sampleVideoLuminance } from "@/lib/autoAdjustSampling";
 import { useLanguage } from "./LanguageProvider";
+import { FILTER_PRESETS, matchesPreset } from "@/lib/filterPresets";
 
 interface Props {
   recipe: EditRecipe;
@@ -89,6 +90,29 @@ export default function AdjustmentsControl({ recipe, onChange, file = null }: Pr
 
   return (
     <div className="space-y-4">
+      <section aria-labelledby="filter-presets-title">
+        <h3 id="filter-presets-title" className="label">
+          {text("Filter siap pakai", "Ready-made filters")}
+        </h3>
+        <div className="bd-filter-grid mt-2">
+          {FILTER_PRESETS.map((preset) => {
+            const active = matchesPreset(recipe, preset);
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className={`bd-filter-chip${active ? " is-active" : ""}`}
+                aria-pressed={active}
+                onClick={() => onChange(preset.values)}
+              >
+                <span className="bd-filter-swatch" style={{ background: preset.swatch }} aria-hidden="true" />
+                <span className="bd-filter-name">{text(preset.nameId, preset.nameEn)}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       <div className="rounded border border-[var(--border)] bg-[var(--surface)] p-3">
         <div className="flex items-center justify-between gap-3">
           <div>

@@ -46,10 +46,10 @@ interface Props {
   onAddClips?: (files: File[]) => void;
   onMoveClip?: (from: number, to: number) => void;
   onRemoveClip?: (id: string) => void;
-  onJoin?: () => void;
-  joining?: boolean;
-  joinProgress?: number;
-  joinProblem?: string | null;
+  /** Global length of all clips, so the playhead and bars span the whole playlist. */
+  totalDuration?: number;
+  /** Start time of each clip on the global timeline. */
+  clipStarts?: number[];
   /** Filmstrip generation is heavy on device: keep it off until the clip is ready. */
   enabled?: boolean;
 }
@@ -155,10 +155,8 @@ export default function EditorTimeline({
   onAddClips,
   onMoveClip,
   onRemoveClip,
-  onJoin,
-  joining = false,
-  joinProgress = 0,
-  joinProblem = null,
+  totalDuration,
+  clipStarts,
   enabled = true,
 }: Props) {
   const { text } = useLanguage();
@@ -169,7 +167,7 @@ export default function EditorTimeline({
   const frames = useFilmstrip(file, duration, enabled && !!file);
 
   const end = trimEnd ?? duration;
-  const total = duration > 0 ? duration : 0;
+  const total = (totalDuration ?? duration) > 0 ? (totalDuration ?? duration) : 0;
   const multi = clips.length > 1;
   const clipIndex = clips.findIndex((clip) => clip.id === selectedClip);
 
@@ -419,7 +417,10 @@ export default function EditorTimeline({
                   type="button"
                   className={cn("bd-segment", selectedClip === clip.id && "is-selected")}
                   style={{ flexGrow: Math.max(clip.duration || 1, 0.5) }}
-                  onClick={() => setSelectedClip(clip.id)}
+                  onClick={() => {
+                    setSelectedClip(clip.id);
+                    onSeek(clipStarts?.[index] ?? 0);
+                  }}
                   aria-pressed={selectedClip === clip.id}
                 >
                   <span className="bd-segment-index">{index + 1}</span>
@@ -522,17 +523,6 @@ export default function EditorTimeline({
               onClick={() => selectedClip && onRemoveClip?.(selectedClip)}
             >
               <Trash2 size={13} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="bd-timeline-add is-on"
-              disabled={joining || !!joinProblem}
-              onClick={onJoin}
-              title={joinProblem ?? undefined}
-            >
-              {joining
-                ? `${text("Menggabungkan", "Joining")} ${joinProgress}%`
-                : text(`Gabungkan ${clips.length} klip`, `Join ${clips.length} clips`)}
             </button>
           </>
         )}

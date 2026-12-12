@@ -458,6 +458,55 @@ export default function VideoEditor() {
 
   const batch = useBatchExport();
   const join = useJoinClips(file, videoMetadata, handleFileSelect);
+  const multiClip = join.clips.length > 1;
+  const clipStarts = useMemo(() => {
+    const starts: number[] = [];
+    join.clips.reduce((acc, clip) => {
+      starts.push(acc);
+      return acc + (clip.duration || 0);
+    }, 0);
+    return starts;
+  }, [join.clips]);
+  const totalDuration = join.clips.length > 0
+    ? clipStarts[join.clips.length - 1]! + (join.clips[join.clips.length - 1]!.duration || 0)
+    : duration;
+  const [seekRequest, setSeekRequest] = useState<{ index: number; time: number; nonce: number } | null>(null);
+  const seekGlobal = useCallback(
+    (time: number) => {
+      if (join.clips.length > 1) {
+        let index = 0;
+        for (let i = 0; i < clipStarts.length; i += 1) if (time >= clipStarts[i]!) index = i;
+        setSeekRequest({ index, time: Math.max(0, time - clipStarts[index]!), nonce: Date.now() });
+      } else {
+        const video = videoRef.current;
+        if (video) video.currentTime = time;
+      }
+      setPreviewTime(time);
+    },
+    [clipStarts, join.clips.length, videoRef]
+  );
+
+  // Exporting with several clips: stitch them first (stream copy when the
+  // clips match), then run the normal export once the joined file is ready.
+  const pendingExportRef = useRef(false);
+  const [preparingExport, setPreparingExport] = useState(false);
+  useEffect(() => {
+    if (!pendingExportRef.current) return;
+    if (join.clips.length > 1 || !file || !(duration > 0)) return;
+    pendingExportRef.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPreparingExport(false);
+    void handleExport();
+  }, [duration, file, handleExport, join.clips.length]);
+  const handleExportClick = useCallback(() => {
+    if (join.clips.length > 1) {
+      pendingExportRef.current = true;
+      setPreparingExport(true);
+      void join.start();
+      return;
+    }
+    void handleExport();
+  }, [handleExport, join]);
   // The APK skips the filmstrip until Trim is opened: loading FFmpeg and
   // extracting frames right after a video is picked made scrolling stutter
   // on phones. The web keeps the eager strip.
@@ -582,6 +631,9 @@ export default function VideoEditor() {
                       imageOverlay={overlayFile ? { file: overlayFile, position: overlayPosition, size: overlaySize, opacity: overlayOpacity, x: overlayX, y: overlayY } : null}
                       onImageOverlayPositionChange={setOverlayLocation}
                       onTimeUpdate={setPreviewTime}
+                      playlist={multiClip ? join.clips.map((clip) => clip.file) : null}
+                      clipStarts={clipStarts}
+                      seekRequest={seekRequest}
                       cropEditor={
                         openSections.crop
                           ? { ratio: aspectRatio(cropAspect, outputRatio), onChange: (crop) => updateRecipe({ crop }) }
@@ -597,23 +649,21 @@ export default function VideoEditor() {
                     trimStart={recipe.trimStart}
                     trimEnd={recipe.trimEnd}
                     enabled={timelineFramesEnabled}
-                    onSeek={(time) => {
-                      const video = videoRef.current;
-                      if (video) video.currentTime = time;
-                      setPreviewTime(time);
-                    }}
+                    totalDuration={totalDuration}
+                    clipStarts={clipStarts}
+                    onSeek={seekGlobal}
                     onTrimChange={(start, end) => updateRecipe({ trimStart: start, trimEnd: end })}
                     texts={recipe.textOverlays ?? []}
                     selectedTextId={selectedTextId}
                     onSelectText={setSelectedTextId}
                     onUpdateText={handleUpdateTextOverlay}
                     onAddText={() => {
-                      const start = Math.min(previewTime, Math.max(duration - 0.2, 0));
+                      const start = Math.min(previewTime, Math.max(totalDuration - 0.2, 0));
                       const overlay = {
                         ...createDefaultTextOverlay(),
                         text: text("Teks baru", "New text"),
                         start,
-                        end: Math.min(start + 3, duration || start + 3),
+                        end: Math.min(start + 3, totalDuration || start + 3),
                       };
                       updateRecipe({ textOverlays: [...(recipe.textOverlays ?? []), overlay] });
                       setSelectedTextId(overlay.id);
@@ -633,14 +683,20 @@ export default function VideoEditor() {
                     onAddClips={join.add}
                     onMoveClip={join.move}
                     onRemoveClip={join.remove}
-                    onJoin={join.start}
-                    joining={join.running}
-                    joinProgress={join.progress}
-                    joinProblem={join.problem}
+
                   />
                 </>
               )}
             </section>
+
+            {preparingExport && (
+              <p role="status" className="callout text-xs">
+                {text(
+                  `Menyiapkan ${join.clips.length} klip untuk diekspor… ${join.running ? `${join.progress}%` : ""}`,
+                  `Preparing ${join.clips.length} clips for export… ${join.running ? `${join.progress}%` : ""}`
+                )}
+              </p>
+            )}
 
             {file && file.size > 100 * 1024 * 1024 && (
               <p role="status" className="callout callout-warning text-xs">
@@ -662,7 +718,7 @@ export default function VideoEditor() {
                   <p className="mt-0.5 text-[var(--text-secondary)]">{error}</p>
                   {!error.includes("Validation Failed") && (
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" onClick={handleExport} className="btn btn-primary btn-sm">
+                      <button type="button" onClick={handleExportClick} className="btn btn-primary btn-sm">
                         {text("Coba ekspor lagi", "Retry export")}
                       </button>
                     </div>
@@ -1147,7 +1203,7 @@ export default function VideoEditor() {
                 <button
                   id="export-button"
                   type="button"
-                  onClick={handleExport}
+                  onClick={handleExportClick}
                   disabled={exportDisabled}
                   title={!file ? text("Buka video untuk mengaktifkan ekspor", "Open a video to enable export") : text(`Ekspor (${exportShortcut})`, `Export (${exportShortcut})`)}
                   // Hidden on mobile — replaced by the fixed bottom bar below.
@@ -1195,7 +1251,7 @@ export default function VideoEditor() {
             </div>
             <button
               type="button"
-              onClick={handleExport}
+              onClick={handleExportClick}
               disabled={isProcessing}
               className="btn btn-primary btn-lg shrink-0"
             >

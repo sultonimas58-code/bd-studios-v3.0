@@ -14,6 +14,8 @@ interface DraggableTextOverlaysProps {
   scale?: number;
   /** The preview video, to show timed text only while it is on. */
   videoRef?: RefObject<HTMLVideoElement | null>;
+  /** Start of the current clip on the global timeline (multi-clip playback). */
+  timeOffset?: number;
   selectedTextId: string | null;
   onUpdateText: (id: string, updates: Partial<TextOverlay>) => void;
   onSelectText: (id: string | null) => void;
@@ -29,6 +31,7 @@ export default function DraggableTextOverlays({
   containerHeight,
   scale = 1,
   videoRef,
+  timeOffset = 0,
   selectedTextId,
   onUpdateText,
   onSelectText,
@@ -62,7 +65,7 @@ export default function DraggableTextOverlays({
     // Re-render only when which text is on changes, not on every frame.
     let shown = "";
     const update = () => {
-      const t = video.currentTime;
+      const t = (timeOffset ?? 0) + video.currentTime;
       const next = textOverlays.map((o) => (isTextVisibleAt(o, t) ? "1" : "0")).join("");
       if (next === shown) return;
       shown = next;
@@ -94,7 +97,7 @@ export default function DraggableTextOverlays({
       video.removeEventListener("seeked", update);
       video.removeEventListener("timeupdate", update);
     };
-  }, [videoRef, hasTimedText, textOverlays]);
+  }, [videoRef, hasTimedText, textOverlays, timeOffset]);
 
   /**
    * Handles the start of a drag operation.
