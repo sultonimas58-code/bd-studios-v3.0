@@ -7,18 +7,27 @@ import { Search, Settings2 } from "lucide-react";
 import { capTo1080p, isWithin1080p, PRESETS } from "@/lib/presets";
 import { EditRecipe } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   recipe: EditRecipe;
   onChange: (patch: Partial<EditRecipe>) => void;
 }
 
-function getOrientationLabel(width: number, height: number): string {
+function getOrientationLabel(
+  width: number,
+  height: number,
+  text: (id: string, english: string) => string,
+): string {
   const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
   const divisor = gcd(width, height);
   const ratio = `${width / divisor}:${height / divisor}`;
   const orientation =
-    width === height ? "Square" : width > height ? "Landscape" : "Portrait";
+    width === height
+      ? text("Persegi", "Square")
+      : width > height
+        ? text("Lanskap", "Landscape")
+        : text("Potret", "Portrait");
   return `${orientation} (${ratio})`;
 }
 
@@ -52,6 +61,7 @@ function RatioBox({
 }
 
 export default function PresetSelector({ recipe, onChange }: Props) {
+  const { text } = useLanguage();
   const [search, setSearch] = useState("");
 
   const filteredPresets = PRESETS.filter(
@@ -100,10 +110,10 @@ export default function PresetSelector({ recipe, onChange }: Props) {
         </div>
         <input
           type="text"
-          placeholder="Search presets"
+          placeholder={text("Cari preset", "Search presets")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label="Search presets"
+          aria-label={text("Cari preset", "Search presets")}
           className="field pl-9"
         />
       </div>
@@ -112,7 +122,7 @@ export default function PresetSelector({ recipe, onChange }: Props) {
       <div className="grid grid-cols-2 gap-1.5">
         {filteredPresets.length === 0 ? (
           <div className="col-span-full py-4 text-center text-sm text-[var(--muted)]">
-            No presets found
+            {text("Preset tidak ditemukan", "No presets found")}
           </div>
         ) : (
           filteredPresets.map((preset) => {
@@ -123,10 +133,13 @@ export default function PresetSelector({ recipe, onChange }: Props) {
                 key={preset.id}
                 type="button"
                 onClick={() => handlePresetSelect(preset.id)}
-                title={`${preset.label} — ${preset.width}×${preset.height} — ${getOrientationLabel(preset.width, preset.height)}`}
+                title={`${preset.label} — ${preset.width}×${preset.height} — ${getOrientationLabel(preset.width, preset.height, text)}`}
                 // "1 : 1" reads as "one colon one"; two presets share 16 : 9, so
                 // the platform is part of the name too.
-                aria-label={`${preset.label.replaceAll(":", " is to ")} output ratio, ${preset.platform}`}
+                aria-label={text(
+                  `${preset.label.replaceAll(":", " banding ")} rasio keluaran, ${preset.platform}`,
+                  `${preset.label.replaceAll(":", " is to ")} output ratio, ${preset.platform}`,
+                )}
                 aria-pressed={active}
                 className="choice flex min-h-[44px] min-w-0 items-center gap-2 px-2.5 py-1.5 text-left"
               >
@@ -151,7 +164,7 @@ export default function PresetSelector({ recipe, onChange }: Props) {
 
         <button
           type="button"
-          title="Custom — Set your own dimensions"
+          title={text("Kustom — Atur dimensi sendiri", "Custom — Set your own dimensions")}
           aria-pressed={recipe.preset === "custom"}
           onClick={() => handlePresetSelect("custom")}
           className="choice flex min-h-[44px] min-w-0 items-center gap-2 px-2.5 py-1.5 text-left"
@@ -168,10 +181,10 @@ export default function PresetSelector({ recipe, onChange }: Props) {
           />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium leading-tight text-[var(--text)]">
-              Custom
+              {text("Kustom", "Custom")}
             </p>
             <p className="mt-0.5 truncate text-2xs leading-tight text-[var(--muted)]">
-              Set your own
+              {text("Atur sendiri", "Set your own")}
             </p>
           </div>
         </button>
@@ -185,7 +198,7 @@ export default function PresetSelector({ recipe, onChange }: Props) {
               htmlFor="custom-width"
               className="label mb-1 block"
             >
-              Width
+              {text("Lebar", "Width")}
             </label>
             <input
               id="custom-width"
@@ -212,7 +225,7 @@ export default function PresetSelector({ recipe, onChange }: Props) {
               htmlFor="custom-height"
               className="label mb-1 block"
             >
-              Height
+              {text("Tinggi", "Height")}
             </label>
             <input
               id="custom-height"
@@ -230,17 +243,18 @@ export default function PresetSelector({ recipe, onChange }: Props) {
 
           <div className="hidden h-full flex-col justify-end sm:flex">
             <span className="label mb-1 block text-center">
-              Ratio
+              {text("Rasio", "Ratio")}
             </span>
             <div className="flex h-9 items-center whitespace-nowrap rounded-control border border-[var(--border)] px-2 text-xs text-[var(--text-secondary)]">
               {getOrientationLabel(
                 recipe.customWidth || 0,
                 recipe.customHeight || 0,
+                text,
               )}
             </div>
           </div>
           </div>
-          <p className="text-xs text-[var(--muted)]">Maximum Full HD: 1920 × 1080 landscape / 1080 × 1920 portrait.</p>
+          <p className="text-xs text-[var(--muted)]">{text("Maksimal Full HD: 1920 × 1080 lanskap / 1080 × 1920 potret.", "Maximum Full HD: 1920 × 1080 landscape / 1080 × 1920 portrait.")}</p>
         </div>
       )}
     </div>

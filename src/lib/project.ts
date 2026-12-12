@@ -15,6 +15,7 @@ import { isWithin1080p, PRESETS } from "./presets";
 import { clampCrop, isValidCrop } from "./crop";
 import { normalizeBackgroundColor, OUTPUT_FORMATS, RECIPE_VERSION, type OverlayPosition, type TextOverlay } from "./types";
 import type { EditState, ImageOverlaySettings } from "./editHistory";
+import { resolveWatermark } from "./watermark";
 
 export const PROJECT_FORMAT = "reframe-project";
 export const PROJECT_SCHEMA_VERSION = 1;
@@ -134,6 +135,7 @@ function parseTextOverlay(raw: unknown, index: number): TextOverlay {
     ...(raw.outlineWidth !== undefined ? { outlineWidth: num(raw, "outlineWidth", 0, 12, `${label} outerline`) } : {}),
     ...timing,
     ...(raw.box !== undefined ? { box: bool(raw, "box") } : {}),
+    ...(raw.track !== undefined ? { track: Math.round(num(raw, "track", 0, 2, `${label} track`)) } : {}),
   };
 }
 
@@ -198,6 +200,26 @@ function parseRecipe(raw: unknown): EditState["recipe"] {
     sharpness: num(raw, "sharpness", 0, 3),
     upscaleEnhancement: raw.upscaleEnhancement === undefined ? false : bool(raw, "upscaleEnhancement"),
     textOverlays,
+    ...(() => {
+      const watermark = resolveWatermark({
+        watermarkText: typeof raw.watermarkText === "string" ? raw.watermarkText : "",
+        watermarkFont: typeof raw.watermarkFont === "string" ? raw.watermarkFont : undefined,
+        watermarkModel: typeof raw.watermarkModel === "string" ? raw.watermarkModel : undefined,
+        watermarkSize: typeof raw.watermarkSize === "number" ? raw.watermarkSize : undefined,
+        watermarkOpacity: typeof raw.watermarkOpacity === "number" ? raw.watermarkOpacity : undefined,
+        watermarkPosition: typeof raw.watermarkPosition === "string" ? raw.watermarkPosition : undefined,
+        watermarkMargin: typeof raw.watermarkMargin === "number" ? raw.watermarkMargin : undefined,
+      });
+      return {
+        watermarkText: watermark.text,
+        watermarkFont: watermark.font.name,
+        watermarkModel: watermark.model,
+        watermarkSize: watermark.size,
+        watermarkOpacity: watermark.opacity,
+        watermarkPosition: watermark.position,
+        watermarkMargin: watermark.margin,
+      };
+    })(),
     ...(crop ? { crop } : {}),
     version: RECIPE_VERSION,
   };

@@ -4,6 +4,8 @@ import { useRef, useState, useEffect, useCallback } from "react";
 import { Film, Upload } from "lucide-react";
 import { cn, formatBytes, formatDuration } from "@/lib/utils";
 import { MAX_FILE_SIZE, WARNING_FILE_SIZE } from "@/lib/types";
+import { imageToVideoFile, isImageFile } from "@/lib/imageToVideo";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   onFileSelect: (file: File | null) => void;
@@ -16,35 +18,44 @@ interface Props {
 const SUPPORTED_FORMATS = "MP4, MOV, WebM, MKV and AVI";
 
 function UploadRequirements() {
+  const { text } = useLanguage();
   return (
     <section aria-labelledby="upload-requirements-title" className="px-1">
       <h2 id="upload-requirements-title" className="sr-only">
-        Before you upload
+        {text("Sebelum mengunggah", "Before you upload")}
       </h2>
       <dl className="grid gap-x-8 gap-y-5 text-xs sm:grid-cols-3">
         <div>
           <dt className="marker">
-            <span aria-hidden="true">(</span>Formats<span aria-hidden="true">)</span>
+            <span aria-hidden="true">(</span>{text("Format", "Formats")}<span aria-hidden="true">)</span>
           </dt>
           <dd className="mt-2 max-w-[34ch] leading-5 text-[var(--muted)]">
-            {SUPPORTED_FORMATS}. MP4 dengan video H.264 dan audio AAC paling direkomendasikan.
+            {SUPPORTED_FORMATS}. {text(
+              "Gambar JPG, PNG, dan WebP otomatis diubah menjadi klip 5 detik. MP4 dengan video H.264 dan audio AAC paling direkomendasikan.",
+              "JPG, PNG and WebP images are converted into a 5-second clip automatically. MP4 with H.264 video and AAC audio is recommended."
+            )}
           </dd>
         </div>
         <div>
           <dt className="marker">
-            <span aria-hidden="true">(</span>File size<span aria-hidden="true">)</span>
+            <span aria-hidden="true">(</span>{text("Ukuran berkas", "File size")}<span aria-hidden="true">)</span>
           </dt>
           <dd className="mt-2 max-w-[34ch] leading-5 text-[var(--muted)]">
-            Maksimal {formatBytes(MAX_FILE_SIZE)}. Ekspor memuat video ke memori perangkat, sehingga berkas
-            di atas {formatBytes(WARNING_FILE_SIZE)} mungkin gagal pada perangkat dengan RAM terbatas.
+            {text(
+              `Maksimal ${formatBytes(MAX_FILE_SIZE)}. Ekspor memuat video ke memori perangkat, sehingga berkas di atas ${formatBytes(WARNING_FILE_SIZE)} mungkin gagal pada perangkat dengan RAM terbatas.`,
+              `Up to ${formatBytes(MAX_FILE_SIZE)}. Export loads the video into device memory, so files above ${formatBytes(WARNING_FILE_SIZE)} may fail on devices with limited RAM.`
+            )}
           </dd>
         </div>
         <div>
           <dt className="marker">
-            <span aria-hidden="true">(</span>Output<span aria-hidden="true">)</span>
+            <span aria-hidden="true">(</span>{text("Hasil", "Output")}<span aria-hidden="true">)</span>
           </dt>
           <dd className="mt-2 max-w-[34ch] leading-5 text-[var(--muted)]">
-            MP4, WebM, MKV, atau GIF; ukuran siap untuk platform populer maupun ukuran pilihanmu.
+            {text(
+              "MP4, WebM, MKV, atau GIF; ukuran siap untuk platform populer maupun ukuran pilihanmu.",
+              "MP4, WebM, MKV or GIF; sizes ready for popular platforms or any size you choose."
+            )}
           </dd>
         </div>
       </dl>
@@ -127,6 +138,7 @@ function DropZone({
   onClick,
   onKeyDown,
 }: DropZoneProps) {
+  const { text } = useLanguage();
   return (
     <div
       id="upload-zone"
@@ -170,10 +182,10 @@ function DropZone({
       </div>
       <div className="relative">
         <p id="upload-zone-title" className="display text-2xl text-[var(--viewer-text)] sm:text-3xl">
-          {dragging ? "Lepas untuk membuka video" : "Buat proyek baru"}
+          {dragging ? text("Lepas untuk membuka media", "Drop to open media") : text("Buat proyek baru", "Create a new project")}
         </p>
         <p id="upload-zone-hint" className="mt-2 text-sm text-[var(--viewer-muted)]">
-          Pilih video dari galeri · {SUPPORTED_FORMATS} hingga {formatBytes(MAX_FILE_SIZE)}
+          {text("Pilih video atau gambar dari galeri", "Choose a video or image from your gallery")} · {SUPPORTED_FORMATS} / JPG, PNG, WebP {text("hingga", "up to")} {formatBytes(MAX_FILE_SIZE)}
         </p>
       </div>
       {/* Visual affordance only: the whole zone is the button, so this can't
@@ -182,7 +194,7 @@ function DropZone({
         aria-hidden="true"
         className="relative inline-flex min-h-[2.25rem] items-center gap-3 rounded-pill bg-[var(--viewer-text)] px-4 text-sm font-medium text-[var(--viewer)] transition-transform duration-fast group-active:scale-[0.97]"
       >
-        Pilih video dari galeri
+        {text("Pilih media dari galeri", "Choose media from gallery")}
         <span className="hidden text-xs opacity-70 sm:inline">Ctrl O</span>
       </span>
 
@@ -208,11 +220,13 @@ export default function FileUpload({
   duration,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const { text } = useLanguage();
 
   const [dragging, setDragging] = useState(false);
   const [pageDragging, setPageDragging] = useState(false);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
+  const [preparing, setPreparing] = useState(false);
   const dragCounterRef = useRef(0);
 
   // ── Keyboard shortcut Ctrl+O ──────────────────────────
@@ -233,12 +247,17 @@ export default function FileUpload({
   // dependency array (with exhaustive-deps silenced) captured whatever
   // handleFile was on mount and never picked up a later one if onFileSelect
   // ever changed identity.
-  const handleFile = useCallback((file: File) => {
+  const handleFile = useCallback(async (file: File) => {
     setError("");
     setWarning("");
 
-    if (!file.type.startsWith("video/")) {
-      setError(`That file isn't a video. Choose a ${SUPPORTED_FORMATS} file.`);
+    if (!file.type.startsWith("video/") && !isImageFile(file)) {
+      setError(
+        text(
+          `Berkas ini bukan video atau gambar. Pilih berkas ${SUPPORTED_FORMATS} atau gambar JPG/PNG/WebP.`,
+          `That file isn't a video or image. Choose a ${SUPPORTED_FORMATS} file or a JPG/PNG/WebP image.`
+        )
+      );
       return;
     }
 
@@ -253,12 +272,33 @@ export default function FileUpload({
       // No time estimate: export speed depends on codec, resolution and
       // device far more than on file size, and it hasn't been measured.
       setWarning(
-        `Large file (${formatBytes(file.size)}). Export can take several minutes and may fail on devices with limited memory.`
+        text(
+          `Berkas besar (${formatBytes(file.size)}). Ekspor bisa memakan beberapa menit dan mungkin gagal pada perangkat dengan memori terbatas.`,
+          `Large file (${formatBytes(file.size)}). Export can take several minutes and may fail on devices with limited memory.`
+        )
       );
     }
 
+    if (isImageFile(file)) {
+      setPreparing(true);
+      try {
+        const videoFile = await imageToVideoFile(file);
+        onFileSelect(videoFile);
+      } catch {
+        setError(
+          text(
+            "Gambar tidak dapat diproses di perangkat ini. Coba gambar JPG atau PNG lain.",
+            "This image couldn't be processed on this device. Try another JPG or PNG image."
+          )
+        );
+      } finally {
+        setPreparing(false);
+      }
+      return;
+    }
+
     onFileSelect(file);
-  }, [onFileSelect]);
+  }, [onFileSelect, text]);
 
   // ── Page-level drag overlay ───────────────────────────
   // Uses a counter so nested dragenter/dragleave don't flicker
@@ -321,7 +361,7 @@ export default function FileUpload({
           <div className="absolute inset-6 rounded-[4px] border border-white/40" aria-hidden="true" />
           <div className="flex flex-col items-center gap-4 text-center text-[var(--viewer-text)]">
             <Film size={26} aria-hidden="true" />
-            <p className="display text-4xl">Drop to open this video</p>
+            <p className="display text-4xl">{text("Lepas untuk membuka media", "Drop to open media")}</p>
           </div>
         </div>
       )}
@@ -336,6 +376,11 @@ export default function FileUpload({
         {warning && (
           <p role="status" className="callout callout-warning text-xs">
             {warning}
+          </p>
+        )}
+        {preparing && (
+          <p role="status" className="callout text-xs">
+            {text("Menyiapkan gambar…", "Preparing image…")}
           </p>
         )}
         {currentFile ? (
@@ -370,7 +415,7 @@ export default function FileUpload({
         <input
           ref={inputRef}
           type="file"
-          accept="video/*"
+          accept="video/*,image/*"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];

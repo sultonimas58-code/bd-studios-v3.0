@@ -147,6 +147,9 @@ export function useJoinClips(source: File | null, sourceMeta: SourceMeta | null,
       const joined = new File([result.blob], joinedFileName(first.file.name), { type: "video/mp4" });
       result.dispose();
       setLastJoin({ source, clips, result: joined });
+      // The joined video is now the editor's source: the track shows it as one clip.
+      const joinedSeconds = clips.reduce((sum, clip) => sum + (clip.duration || 0), 0);
+      setClips([{ id: newId(), file: joined, width: first.width, height: first.height, duration: joinedSeconds, status: "ready" }]);
       replaceSource(joined);
       setNotice({ tone: "info", text: `Joined ${clips.length} clips. The editor now uses the joined video.` });
       trackFeature("join_clips", "done");

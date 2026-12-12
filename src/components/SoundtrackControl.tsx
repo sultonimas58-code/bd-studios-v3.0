@@ -5,6 +5,7 @@ import { Music, X } from "lucide-react";
 import { formatBytes } from "@/lib/ffmpeg";
 import { trackFeature } from "@/lib/featureTelemetry";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "./LanguageProvider";
 
 /** A soundtrack is held in memory for the export; larger files aren't music. */
 export const MAX_SOUNDTRACK_BYTES = 200 * 1024 * 1024;
@@ -47,17 +48,18 @@ export default function SoundtrackControl({
   onLoopChange,
   muted,
 }: Props) {
+  const { text } = useLanguage();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
 
   const choose = (picked: File | undefined) => {
     if (!picked) return;
     if (!isAudioFile(picked)) {
-      setError("Choose a sound file: MP3, WAV, M4A, AAC, OGG or FLAC.");
+      setError(text("Pilih file suara: MP3, WAV, M4A, AAC, OGG, atau FLAC.", "Choose a sound file: MP3, WAV, M4A, AAC, OGG or FLAC."));
       return;
     }
     if (picked.size > MAX_SOUNDTRACK_BYTES) {
-      setError("That file is over 200 MB. Choose a shorter track.");
+      setError(text("File tersebut lebih dari 200 MB. Pilih trek yang lebih pendek.", "That file is over 200 MB. Choose a shorter track."));
       return;
     }
     setError(null);
@@ -68,7 +70,7 @@ export default function SoundtrackControl({
   return (
     <div className="space-y-3 border-t border-[var(--border)] pt-4">
       <div className="label flex items-center gap-1.5">
-        <Music size={13} aria-hidden="true" /> Soundtrack
+        <Music size={13} aria-hidden="true" /> {text("Soundtrack", "Soundtrack")}
       </div>
       <input
         ref={input}
@@ -86,7 +88,7 @@ export default function SoundtrackControl({
 
       {!file ? (
         <button type="button" className="btn btn-secondary btn-sm w-full" onClick={() => input.current?.click()}>
-          Add a track
+          {text("Tambah trek", "Add a track")}
         </button>
       ) : (
         <>
@@ -100,7 +102,7 @@ export default function SoundtrackControl({
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              aria-label="Remove track"
+              aria-label={text("Hapus trek", "Remove track")}
               onClick={() => {
                 onFileChange(null);
                 trackFeature("soundtrack", "remove");
@@ -110,10 +112,10 @@ export default function SoundtrackControl({
             </button>
           </div>
 
-          <div role="radiogroup" aria-label="How the track is used" className="grid grid-cols-2 gap-1.5">
+          <div role="radiogroup" aria-label={text("Cara trek digunakan", "How the track is used")} className="grid grid-cols-2 gap-1.5">
             {[
-              { value: true, label: "Replace the video's sound" },
-              { value: false, label: "Mix with it" },
+              { value: true, label: text("Ganti suara video", "Replace the video's sound") },
+              { value: false, label: text("Campur dengan suara video", "Mix with it") },
             ].map((option) => (
               <button
                 key={option.label}
@@ -134,7 +136,7 @@ export default function SoundtrackControl({
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label htmlFor="track-volume" className="label">
-                Track volume
+                {text("Volume trek", "Track volume")}
               </label>
               <span className="tabular text-sm font-medium">{trackVolume}%</span>
             </div>
@@ -154,7 +156,7 @@ export default function SoundtrackControl({
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label htmlFor="video-sound-in-mix" className="label">
-                  Video sound in the mix
+                  {text("Suara video dalam campuran", "Video sound in the mix")}
                 </label>
                 <span className="tabular text-sm font-medium">{videoVolume}%</span>
               </div>
@@ -181,7 +183,7 @@ export default function SoundtrackControl({
               }}
               className="accent-film-600"
             />
-            Loop the track if it&apos;s shorter than the video
+            {text("Ulangi trek jika lebih pendek dari video", "Loop the track if it's shorter than the video")}
           </label>
         </>
       )}
@@ -192,7 +194,7 @@ export default function SoundtrackControl({
         </p>
       )}
       {file && muted && (
-        <p className={cn("text-xs text-[var(--warning)]")}>The sound is off, so the export has no soundtrack either.</p>
+        <p className={cn("text-xs text-[var(--warning)]")}>{text("Suara dimatikan, jadi ekspor juga tanpa soundtrack.", "The sound is off, so the export has no soundtrack either.")}</p>
       )}
     </div>
   );

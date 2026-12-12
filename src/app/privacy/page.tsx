@@ -189,8 +189,13 @@ export default function PrivacyPage() {
                 6. Browser Storage Usage
               </h2>
               <p className="text-[var(--muted)]">
-                BD Cut Studio does not use persistent storage mechanisms such as
-                localStorage or IndexedDB for storing user media.
+                To let you continue where you left off, BD Cut Studio stores
+                your last project locally on this device: its edit settings and
+                undo history in localStorage, and a copy of the selected video
+                in IndexedDB. This data never leaves the device and is never
+                sent to our servers. Deleting the saved project in the app, or
+                clearing this site&apos;s data in the browser, removes it
+                completely.
               </p>
               <p className="text-[var(--muted)] mt-4">
                 If your browser temporarily caches assets or processing data,

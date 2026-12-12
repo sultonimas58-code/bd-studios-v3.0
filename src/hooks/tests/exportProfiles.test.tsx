@@ -160,23 +160,23 @@ describe("ExportProfiles UI", () => {
 
   it("marks the active profile, applies on click, and manages user profiles", () => {
     const { onApply } = setup();
-    expect(screen.getByRole("button", { name: "Square 1080, 1080 × 1080, MP4, Fit" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Square 1080, 1080 × 1080, MP4, Pas" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /Landscape 1080p/ })).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(screen.getByRole("button", { name: /Portrait 9 : 16/ }));
     expect(onApply).toHaveBeenCalledWith(portrait.settings);
 
-    fireEvent.change(screen.getByLabelText(/Save the current output settings/), { target: { value: "My square" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    fireEvent.change(screen.getByLabelText(/Simpan pengaturan keluaran saat ini/), { target: { value: "My square" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan profil" }));
     expect(screen.getByRole("button", { name: /^My square, 1080 × 1080, MP4/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Rename My square" }));
-    fireEvent.change(screen.getByLabelText("New name for My square"), { target: { value: "Square for clips" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ganti nama My square" }));
+    fireEvent.change(screen.getByLabelText("Nama baru untuk My square"), { target: { value: "Square for clips" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
     expect(screen.getByRole("button", { name: /^Square for clips, / })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete Square for clips" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hapus Square for clips" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hapus" }));
     expect(screen.queryByRole("button", { name: /^Square for clips, / })).not.toBeInTheDocument();
     // Built-ins have no rename or delete controls.
     expect(screen.queryByRole("button", { name: /Rename Square 1080/ })).not.toBeInTheDocument();
@@ -184,8 +184,8 @@ describe("ExportProfiles UI", () => {
 
   it("explains why a name was rejected", () => {
     setup();
-    fireEvent.change(screen.getByLabelText(/Save the current output settings/), { target: { value: "square 1080" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    fireEvent.change(screen.getByLabelText(/Simpan pengaturan keluaran saat ini/), { target: { value: "square 1080" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan profil" }));
     expect(screen.getByText(/already exists/)).toBeInTheDocument();
   });
 });

@@ -239,9 +239,10 @@ describe("ffmpeg.worker", () => {
     expect([...ffmpeg().writes.keys()]).not.toContain("reframe-text.ttf");
 
     posted.length = 0;
-    send({ ...exportRequest(), id: "job2" });
+    send({ ...exportRequest({ watermarkText: "My Studio" }), id: "job2" });
     await waitFor("result");
     expect([...ffmpeg().writes.keys()]).toContain("reframe-text.ttf");
+    expect(ffmpeg().execCalls.at(-1)!.join(" ")).toContain("text='MY STUDIO'");
     expect(ffmpeg().execCalls.at(-1)!.join(" ")).toContain("fontfile=reframe-text.ttf");
     expect(ffmpeg().deleted).toContain("reframe-text.ttf");
     expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/fonts/Geist-Regular.ttf"))).toBe(true);
@@ -420,6 +421,7 @@ describe("ffmpeg.worker", () => {
     h.FakeFFmpeg.execImpl = async (args) => {
       const f = ffmpeg();
       const input = args[args.indexOf("-i") + 1]!;
+      if (args.includes("concat")) return 1; // stream copy refused: use the filter graph
       if (args.includes("0:a:0")) {
         // The probe: the log describes the streams; only the first clip has audio.
         f.listeners.log.forEach((fn) => fn({ message: "  Stream #0:0: Video: h264, yuv420p, 1280x720, 25 fps, 25 tbr" }));
@@ -449,8 +451,8 @@ describe("ffmpeg.worker", () => {
     expect(graph).toContain("scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720");
     expect(graph).toContain("fps=25,");
     expect(graph).toContain("anullsrc=r=48000:cl=stereo,atrim=0:2.5");
-    expect(graph).toContain("concat=n=2:v=1:a=1[v][a];[v]drawtext=");
-    expect(graph).toContain("text='BD Studio'");
+    expect(graph).toContain("concat=n=2:v=1:a=1[v][a]");
+    expect(graph).not.toContain("drawtext");
     // The user's file names never reach FFmpeg.
     expect(f.execCalls.flat().some((arg) => /Beach|Sunset/.test(arg))).toBe(false);
     const result = posted.find((m) => m.type === "result")!;
@@ -458,6 +460,35 @@ describe("ffmpeg.worker", () => {
     expect(result.blob).toBeInstanceOf(Blob);
     expect(f.listeners.log.size).toBe(0);
     expect(f.listeners.progress.size).toBe(0);
+  });
+
+  it("stitches matching clips with stream copy instead of re-encoding", async () => {
+    await startWorker({ isolated: false });
+    send({ type: "load" });
+    await waitFor("ready");
+    h.FakeFFmpeg.execImpl = async (args) => {
+      const f = ffmpeg();
+      f.files.set(args.at(-1)!, new Uint8Array([9, 9, 9]));
+      return 0;
+    };
+    send({
+      type: "join",
+      id: "join2",
+      clips: [
+        { file: new File([new Uint8Array(4)], "one.mp4", { type: "video/mp4" }), duration: 3 },
+        { file: new File([new Uint8Array(4)], "two.mp4", { type: "video/mp4" }), duration: 2 },
+      ],
+      width: 1280,
+      height: 720,
+    });
+    await waitFor("result");
+    const f = ffmpeg();
+    const concat = f.execCalls.find((args) => args.includes("concat"))!;
+    expect(concat).toBeTruthy();
+    expect(concat.join(" ")).toContain("-c copy");
+    expect(f.execCalls.some((args) => args.includes("-filter_complex"))).toBe(false);
+    const result = posted.find((m) => m.type === "result")!;
+    expect(result).toMatchObject({ id: "join2", format: "mp4", width: 1280, height: 720 });
   });
 
   it("exports sound only as MP3, with no video encoder", async () => {

@@ -52,6 +52,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             __html: `(function(){try{var d=document.documentElement;var theme=localStorage.getItem('theme');if(theme==='light'){d.classList.remove('dark')}else{d.classList.add('dark')}var contrast=localStorage.getItem('contrast');if(contrast==='more'){d.dataset.theme='high-contrast'}var until=Number(localStorage.getItem('reframe_privacy_banner_dismissed_until'));if(until&&Date.now()<until){d.setAttribute('data-privacy-dismissed','')}}catch(e){}})();`,
           }}
         />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try { if (window.Capacitor && window.Capacitor.getPlatform() === "android") document.documentElement.dataset.nativeAndroid = "true"; } catch (e) {}`,
+          }}
+        />
       </head>
       <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased">
         <DatadogInit />

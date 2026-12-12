@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback, CSSProperties, RefObject } fr
 import { EditRecipe } from "@/lib/types";
 import { getPresetById } from "@/lib/presets";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   file: File | null;
@@ -14,6 +15,7 @@ interface Props {
 const CONTAINER_RATIO = 16 / 9; // matches the `aspect-video` wrapper below
 
 export default function ComparisonPreview({ file, recipe, videoRef }: Props) {
+  const { text } = useLanguage();
   const leftVideoRef = useRef<HTMLVideoElement>(null);
   const rightVideoRef = useRef<HTMLVideoElement>(null);
   const [sliderPosition, setSliderPosition] = useState(50);
@@ -204,7 +206,7 @@ export default function ComparisonPreview({ file, recipe, videoRef }: Props) {
       ref={containerRef}
       className="relative w-full rounded-lg overflow-hidden bg-[#0a0a0a] aspect-video"
       role="group"
-      aria-label="Video comparison preview"
+      aria-label={text("Pratinjau perbandingan video", "Video comparison preview")}
     >
       {/* Left side: Original, unmodified video — clipped to left of slider */}
       <div className="absolute inset-0 overflow-hidden" style={{ width: `${sliderPosition}%` }}>
@@ -217,7 +219,7 @@ export default function ComparisonPreview({ file, recipe, videoRef }: Props) {
           <track kind="captions" />
         </video>
         <span className="absolute top-2 left-2 px-2 py-1 rounded bg-black/60 text-white text-2xs font-bold pointer-events-none">
-          Original
+          {text("Asli", "Original")}
         </span>
       </div>
 
@@ -238,11 +240,11 @@ export default function ComparisonPreview({ file, recipe, videoRef }: Props) {
         </div>
 
         <span className="absolute top-2 right-2 px-2 py-1 rounded bg-black/60 text-white text-2xs font-bold pointer-events-none text-right">
-          Reframed
+          {text("Diubah bingkainya", "Reframed")}
           {targetDims && (
             <>
               {" · "}
-              {recipe?.framing === "fill" ? "Fill" : "Fit"}
+              {recipe?.framing === "fill" ? text("Isi", "Fill") : text("Pas", "Fit")}
               {" · "}
               {targetDims.width}×{targetDims.height}
             </>
@@ -268,8 +270,8 @@ export default function ComparisonPreview({ file, recipe, videoRef }: Props) {
           style={{
             boxShadow: isDragging ? "0 0 12px rgba(255, 255, 255, 0.8)" : undefined,
           }}
-          aria-label="Drag to compare original vs reframed"
-          title="Drag left/right to compare"
+          aria-label={text("Seret untuk membandingkan asli dengan yang diubah", "Drag to compare original vs reframed")}
+          title={text("Seret ke kiri/kanan untuk membandingkan", "Drag left/right to compare")}
         >
           <svg className="w-4 h-4 text-black" fill="currentColor" viewBox="0 0 24 24">
             <path d="M9 6h2v12H9V6zm4 0h2v12h-2V6z" />

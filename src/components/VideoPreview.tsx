@@ -13,6 +13,7 @@ import ComparisonPreview from "./ComparisonPreview";
 import DraggableTextOverlays from "./DraggableTextOverlays";
 import { trackFeature } from "@/lib/featureTelemetry";
 import { isNativeAndroid, saveBlobToAndroidDownloads } from "@/lib/nativeDownloads";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   file: File | null;
@@ -29,6 +30,15 @@ interface Props {
   multiTrackVideoRefs?: Record<string, RefObject<HTMLVideoElement | null>>;
   /** While the Crop section is open: the crop box to draw, and where its changes go. */
   cropEditor?: { ratio: number | null; onChange: (crop: CropRect) => void } | null;
+  /** Playback position, for the timeline under the preview. */
+  onTimeUpdate?: (time: number) => void;
+  /** Ordered clips played back to back without merging (first one is `file`). */
+  playlist?: File[] | null;
+  /** Global start time of each playlist clip. */
+  clipStarts?: number[];
+  onClipChange?: (index: number) => void;
+  /** Ask the preview to jump to a global timeline position. */
+  seekRequest?: { index: number; time: number; nonce: number } | null;
 }
 
 export default function VideoPreview({
@@ -44,10 +54,20 @@ export default function VideoPreview({
   multiTrackState,
   multiTrackVideoRefs,
   cropEditor = null,
+  onTimeUpdate,
+  playlist = null,
+  clipStarts,
+  onClipChange,
+  seekRequest = null,
 }: Props) {
+  const { text } = useLanguage();
   const lastId = useRef(0);
   const urlRef = useRef<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const pendingSeek = useRef<number | null>(null);
+  const activeFile = playlist && playlist.length > 0 ? playlist[Math.min(activeIndex, playlist.length - 1)]! : file;
+  const timeOffset = clipStarts?.[activeIndex] ?? 0;
   const [mediaDuration, setMediaDuration] = useState(0);
   const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | null>(null);
   const [reversePlaying, setReversePlaying] = useState(false);
@@ -81,22 +101,24 @@ export default function VideoPreview({
     return () => URL.revokeObjectURL(url);
   }, [backgroundImageFile]);
 
+  // Fullscreen is an in-app overlay rather than the browser Fullscreen API:
+  // the WebView used by the APK can hide the page toolbar, which left no way
+  // back. The overlay keeps its own always-visible exit button and Escape key.
   useEffect(() => {
-    const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === previewContainerRef.current);
-    document.addEventListener("fullscreenchange", syncFullscreen);
-    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
-  }, []);
+    if (!isFullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsFullscreen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isFullscreen]);
 
-  const toggleFullscreen = useCallback(async () => {
-    const container = previewContainerRef.current;
-    if (!container) return;
-    try {
-      if (document.fullscreenElement === container) await document.exitFullscreen();
-      else if (container.requestFullscreen) await container.requestFullscreen();
-    } catch (error) {
-      console.warn("Fullscreen preview is unavailable in this browser.", error);
-    }
-  }, []);
+  const toggleFullscreen = useCallback(() => setIsFullscreen((open) => !open), []);
   
   // Phase 1 MVP: Multi-track URL management
   const multiTrackUrlRefs = useRef<Record<string, string | null>>({});
@@ -138,7 +160,7 @@ export default function VideoPreview({
   }, [videoRef]);
 
   useEffect(() => {
-    if (!file) return;
+    if (!activeFile) return;
 
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     // Part of the same object-URL/video-element imperative lifecycle below
@@ -146,7 +168,7 @@ export default function VideoPreview({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoading(true);
     const id = ++lastId.current;
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(activeFile);
 
     if (urlRef.current) {
       URL.revokeObjectURL(urlRef.current);
@@ -161,6 +183,11 @@ export default function VideoPreview({
 
     const handleLoaded = () => {
       if (lastId.current !== id) return;
+      if (pendingSeek.current !== null) {
+        video.currentTime = pendingSeek.current;
+        pendingSeek.current = null;
+        return;
+      }
       if (!reverseRef.current) video.play().catch(() => {});
     };
 
@@ -185,7 +212,29 @@ export default function VideoPreview({
         urlRef.current = null;
       }
     };
-  }, [file, videoRef]);
+  }, [activeFile, videoRef]);
+
+  // Playlist: a seek request picks the clip and the local position.
+  useEffect(() => {
+    if (!seekRequest) return;
+    if (seekRequest.index !== activeIndex) {
+      pendingSeek.current = seekRequest.time;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveIndex(seekRequest.index);
+      return;
+    }
+    const video = videoRef.current;
+    if (video) video.currentTime = seekRequest.time;
+    // Only a new request (nonce) should seek.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seekRequest?.nonce]);
+
+  // A new playlist (or a reordered one) starts from its first clip.
+  const playlistKey = playlist?.map((clip) => `${clip.name}:${clip.size}:${clip.lastModified}`).join("|") ?? "";
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setActiveIndex(0);
+  }, [playlistKey]);
 
   // Phase 1 MVP: Setup multi-track video sources
   useEffect(() => {
@@ -528,13 +577,19 @@ export default function VideoPreview({
         role="group"
         // The frame wipes open once when a video is first shown (clip-path on
         // this wrapper only; the <video> itself is never animated).
-        className="frame-reveal relative aspect-video w-full overflow-hidden rounded-[4px] border border-[var(--viewer-frame)] bg-[var(--viewer)]"
+        className={cn(
+          "frame-reveal relative aspect-video w-full overflow-hidden rounded-[4px] border border-[var(--viewer-frame)] bg-[var(--viewer)]",
+          isFullscreen && "bd-preview-fullscreen"
+        )}
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        aria-label={reverse ? "Pratinjau video mundur" : "Pratinjau video (tekan Spasi untuk putar/jeda)"}
+        aria-label={reverse
+          ? text("Pratinjau video mundur", "Reverse video preview")
+          : text("Pratinjau video (tekan Spasi untuk putar/jeda)", "Video preview (press Space to play/pause)")}
         style={{
           aspectRatio: outputSize ? `${outputSize.width} / ${outputSize.height}` : undefined,
-          maxHeight: "72dvh",
+          // Phones keep the preview shorter so a swipe can start outside it.
+          maxHeight: "var(--preview-max-height, 72dvh)",
           maxWidth: outputSize ? `min(100%, calc(72dvh * ${outputAspectRatio}))` : undefined,
           backgroundColor: recipe?.backgroundColor ?? "#000000",
           backgroundImage: backgroundImageUrl && recipe?.framing === "fit" ? `url("${backgroundImageUrl}")` : undefined,
@@ -542,12 +597,23 @@ export default function VideoPreview({
           backgroundSize: "cover",
         }}
       >
+        {isFullscreen && (
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(false)}
+            className="bd-preview-exit btn btn-primary btn-sm"
+            aria-label={text("Keluar layar penuh", "Exit fullscreen")}
+          >
+            <Minimize2 size={16} aria-hidden="true" />
+            {text("Keluar", "Exit")}
+          </button>
+        )}
         {isLoading && (
           <div
             className="absolute inset-0 flex items-center justify-center text-xs text-white/60"
             role="status"
           >
-            Loading preview…
+            {text("Memuat pratinjau…", "Loading preview…")}
           </div>
         )}
         {/* The video itself is never transitioned or animated. */}
@@ -567,9 +633,20 @@ export default function VideoPreview({
             if (videoWidth > 0 && videoHeight > 0) setSourceRatio(videoWidth / videoHeight);
             setMediaDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0);
             setReversePlayhead(e.currentTarget.currentTime || 0);
+            onTimeUpdate?.(timeOffset + (e.currentTarget.currentTime || 0));
             setIsLoading(false);
           }}
-          onTimeUpdate={(event) => setReversePlayhead(event.currentTarget.currentTime)}
+          onTimeUpdate={(event) => {
+            setReversePlayhead(event.currentTarget.currentTime);
+            onTimeUpdate?.(timeOffset + event.currentTarget.currentTime);
+          }}
+          onEnded={() => {
+            if (playlist && activeIndex < playlist.length - 1) {
+              const next = activeIndex + 1;
+              setActiveIndex(next);
+              onClipChange?.(next);
+            }
+          }}
           onPlay={() => setForwardPlaying(true)}
           onPause={() => setForwardPlaying(false)}
           playsInline
@@ -580,7 +657,7 @@ export default function VideoPreview({
 
         {/* Phase 1 MVP: Multi-track overlay rendering */}
         {multiTrackState && multiTrackVideoRefs && multiTrackState.timelineTracks.length > 1 && (
-          <div className="absolute inset-0 pointer-events-none" role="region" aria-label="Multi-track overlay layers">
+          <div className="absolute inset-0 pointer-events-none" role="region" aria-label={text("Lapisan overlay multi-track", "Multi-track overlay layers")}>
             {multiTrackState.timelineTracks
               .filter((track) => track.visible && track.type === "video" && track.source && track.zIndex > 0)
               .sort((a, b) => a.zIndex - b.zIndex)
@@ -686,6 +763,7 @@ export default function VideoPreview({
             >
               <DraggableTextOverlays
                 recipe={recipe}
+                timeOffset={timeOffset}
                 containerWidth={frameWidth}
                 containerHeight={frameHeight}
                 scale={frameWidth / resolveOutputSize(recipe).width}
@@ -702,7 +780,7 @@ export default function VideoPreview({
           <div className="pointer-events-none absolute overflow-hidden" style={{ top: frame.top, bottom: frame.bottom, left: frame.left, right: frame.right }}>
             <img
               src={currentImageOverlayUrl}
-              alt="Overlay"
+              alt={text("Overlay", "Overlay")}
               draggable={false}
               onLoad={(e) => {
                 const ratio = e.currentTarget.naturalWidth > 0 ? e.currentTarget.naturalHeight / e.currentTarget.naturalWidth : 1;
@@ -719,22 +797,22 @@ export default function VideoPreview({
                 touchAction: "none", userSelect: "none",
               }}
               data-testid="image-overlay-preview"
-              aria-label="Drag image overlay to position"
+              aria-label={text("Seret overlay gambar untuk mengatur posisi", "Drag image overlay to position")}
             />
           </div>
         )}
       </div>
 
       {useCustomControls && !isLoading && (
-        <div role="toolbar" aria-label={reverse ? "Kontrol playback terbalik" : "Kontrol preview"} className="mt-2 flex flex-wrap items-center gap-2">
+        <div role="toolbar" aria-label={reverse ? text("Kontrol playback terbalik", "Reverse playback controls") : text("Kontrol preview", "Preview controls")} className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-secondary btn-sm" onClick={togglePreviewPlayback}>
             {(reverse ? reversePlaying : forwardPlaying) ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
             {reverse
-              ? reversePlaying ? "Jeda mundur" : "Putar mundur"
-              : forwardPlaying ? "Jeda" : "Putar"}
+              ? reversePlaying ? text("Jeda mundur", "Pause reverse") : text("Putar mundur", "Play reverse")
+              : forwardPlaying ? text("Jeda", "Pause") : text("Putar", "Play")}
           </button>
           <label className="min-w-[10rem] flex-1">
-            <span className="sr-only">Posisi video, {formatDuration(reversePlayhead)}</span>
+            <span className="sr-only">{text(`Posisi video, ${formatDuration(reversePlayhead)}`, `Video position, ${formatDuration(reversePlayhead)}`)}</span>
             <input
               type="range"
               min={seekMin}
@@ -746,7 +824,7 @@ export default function VideoPreview({
                 if (videoRef.current) videoRef.current.currentTime = nextTime;
                 setReversePlayhead(nextTime);
               }}
-              aria-label={reverse ? "Cari posisi video mundur" : "Cari posisi video"}
+              aria-label={reverse ? text("Cari posisi video mundur", "Seek reverse video position") : text("Cari posisi video", "Seek video position")}
               className="w-full accent-[var(--accent)]"
             />
           </label>
@@ -758,7 +836,7 @@ export default function VideoPreview({
 
       {/* Viewer toolbar: below the picture so controls never cover the video. */}
       {!isLoading && (
-        <div role="toolbar" aria-label="Preview tools" className="mt-3 flex flex-wrap items-center gap-1.5">
+        <div role="toolbar" aria-label={text("Alat pratinjau", "Preview tools")} className="mt-3 flex flex-wrap items-center gap-1.5">
           {recipe && (
             <>
               <button
@@ -769,10 +847,10 @@ export default function VideoPreview({
                 }}
                 className={toolButton(showOverlay)}
                 aria-pressed={showOverlay}
-                title="Show how the output frame crops or letterboxes the video"
+                title={text("Lihat bagaimana bingkai output memotong atau menambahkan letterbox pada video", "Show how the output frame crops or letterboxes the video")}
               >
                 <Frame size={14} aria-hidden="true" />
-                Framing guide
+                {text("Panduan framing", "Framing guide")}
               </button>
               <button
                 type="button"
@@ -782,10 +860,10 @@ export default function VideoPreview({
                 }}
                 className={toolButton(showSafeArea)}
                 aria-pressed={showSafeArea}
-                title="Show 90% and 80% safe areas inside the output frame (not exported)"
+                title={text("Tampilkan safe area 90% dan 80% di dalam bingkai output (tidak diekspor)", "Show 90% and 80% safe areas inside the output frame (not exported)")}
               >
                 <SquareDashed size={14} aria-hidden="true" />
-                Safe area
+                {text("Area aman", "Safe area")}
               </button>
               <button
                 type="button"
@@ -795,10 +873,10 @@ export default function VideoPreview({
                 }}
                 className={toolButton(showGridOverlay)}
                 aria-pressed={showGridOverlay}
-                title="Rule-of-thirds grid"
+                title={text("Grid sepertiga (rule of thirds)", "Rule-of-thirds grid")}
               >
                 <Grid3x3 size={14} aria-hidden="true" />
-                Grid
+                {text("Grid", "Grid")}
               </button>
               <button
                 type="button"
@@ -808,10 +886,10 @@ export default function VideoPreview({
                 }}
                 className={toolButton(showComparison)}
                 aria-pressed={showComparison}
-                title="Compare the original with your adjustments side by side"
+                title={text("Bandingkan video asli dengan penyesuaian Anda secara berdampingan", "Compare the original with your adjustments side by side")}
               >
                 <Columns2 size={14} aria-hidden="true" />
-                Compare
+                {text("Bandingkan", "Compare")}
               </button>
             </>
           )}
@@ -819,11 +897,11 @@ export default function VideoPreview({
             type="button"
             onClick={() => void toggleFullscreen()}
             className="btn btn-ghost btn-sm"
-            aria-label={isFullscreen ? "Kembali ke ukuran normal" : "Layar penuh"}
-            title={isFullscreen ? "Kembali ke ukuran normal" : "Layar penuh"}
+            aria-label={isFullscreen ? text("Kembali ke ukuran normal", "Back to normal size") : text("Layar penuh", "Fullscreen")}
+            title={isFullscreen ? text("Kembali ke ukuran normal", "Back to normal size") : text("Layar penuh", "Fullscreen")}
           >
             {isFullscreen ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
-            {isFullscreen ? "Keluar layar penuh" : "Layar penuh"}
+            {isFullscreen ? text("Keluar layar penuh", "Exit fullscreen") : text("Layar penuh", "Fullscreen")}
           </button>
           <button
             type="button"
@@ -832,10 +910,10 @@ export default function VideoPreview({
               handleGrabFrame();
             }}
             className="btn btn-ghost btn-sm ml-auto"
-            title="Download the current frame as a PNG"
+            title={text("Unduh frame saat ini sebagai PNG", "Download the current frame as a PNG")}
           >
             <Camera size={14} aria-hidden="true" />
-            Save frame
+            {text("Simpan frame", "Save frame")}
           </button>
         </div>
       )}

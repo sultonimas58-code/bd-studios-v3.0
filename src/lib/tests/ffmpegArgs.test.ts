@@ -96,15 +96,55 @@ describe("buildArguments", () => {
     expect(valuesOf(args, "-af")[0]).toContain("volume=1.50");
   });
 
-  it("adds a small white semi-transparent BD Studio watermark to every video format", () => {
+  it("adds the creator's watermark in the top-left corner to every video format", () => {
+    for (const format of ["mp4", "webm", "mkv"] as const) {
+      const filter = valuesOf(buildArguments(opts({ format, recipe: recipe({ watermarkText: "BD Studio" }) })), "-vf")[0]!;
+      expect(filter).toContain("text='BD STUDIO'");
+      expect(filter).toContain("fontsize=22");
+      expect(filter).toContain("fontcolor=white@0.65");
+      expect(filter).toContain("x=26:y=14");
+      expect(filter).toContain("fontfile=reframe-text.ttf");
+    }
+  });
+
+  it("burns no watermark when the text is empty", () => {
     for (const format of ["mp4", "webm", "mkv"] as const) {
       const filter = valuesOf(buildArguments(opts({ format })), "-vf")[0]!;
-      expect(filter).toContain("text='BD Studio'");
-      expect(filter).toContain("fontsize=14");
-      expect(filter).toContain("fontcolor=white@0.65");
-      expect(filter).not.toContain("borderw=");
-      expect(filter).toContain("x=26:y=14");
+      expect(filter).not.toContain("drawtext");
     }
+  });
+
+  it("uses the chosen watermark font and escapes its text", () => {
+    const filter = valuesOf(
+      buildArguments(opts({ recipe: recipe({ watermarkText: "It's 50%: mine", watermarkFont: "DejaVu Serif" }) })),
+      "-vf",
+    )[0]!;
+    expect(filter).toContain("fontfile=bd-dejavu-serif.ttf");
+    expect(filter).toContain("text='IT\\'S 50%%\\: MINE'");
+  });
+
+  it("gives model 2 a graphic plate and model 3 a soft signature shadow", () => {
+    const model2 = valuesOf(buildArguments(opts({ recipe: recipe({ watermarkText: "Studio", watermarkModel: "model2" }) })), "-vf")[0]!;
+    expect(model2).toContain("box=1");
+    expect(model2).toContain("borderw=");
+    expect(model2).toContain("text='Studio'");
+
+    const model3 = valuesOf(buildArguments(opts({ recipe: recipe({ watermarkText: "Studio", watermarkModel: "model3" }) })), "-vf")[0]!;
+    expect(model3).toContain("shadowcolor=black@0.55");
+    expect(model3).not.toContain("box=1");
+  });
+
+  it("places the watermark in the chosen corner or the centre", () => {
+    const bottomRight = valuesOf(buildArguments(opts({ recipe: recipe({ watermarkText: "BD", watermarkPosition: "bottom-right", watermarkMargin: 4 }) })), "-vf")[0]!;
+    expect(bottomRight).toContain("x=w-text_w-51:y=h-text_h-29");
+    const centre = valuesOf(buildArguments(opts({ recipe: recipe({ watermarkText: "BD", watermarkPosition: "center" }) })), "-vf")[0]!;
+    expect(centre).toContain("x=(w-text_w)/2:y=(h-text_h)/2");
+  });
+
+  it("honours the watermark size and opacity sliders", () => {
+    const filter = valuesOf(buildArguments(opts({ recipe: recipe({ watermarkText: "BD", watermarkSize: 6, watermarkOpacity: 30 }) })), "-vf")[0]!;
+    expect(filter).toContain("fontsize=43");
+    expect(filter).toContain("fontcolor=white@0.30");
   });
 
   it("always bounds output duration when it is known, and omits it when not", () => {
@@ -247,7 +287,7 @@ describe("buildAudioArguments (sound only)", () => {
 describe("buildGifArguments", () => {
   const gif = (threads: number, overrides: Partial<EditRecipe> = {}) =>
     buildGifArguments({
-      recipe: recipe({ format: "gif", ...overrides }),
+      recipe: recipe({ format: "gif", watermarkText: "BD Studio", ...overrides }),
       inputName: "in.mp4",
       paletteName: "palette.png",
       outputName: "out.gif",
@@ -259,8 +299,8 @@ describe("buildGifArguments", () => {
 
   it("runs palettegen then paletteuse", () => {
     const { palette, render } = gif(0);
-    expect(valuesOf(palette, "-vf")[0]).toMatch(/text='BD Studio'.*,palettegen$/);
-    expect(valuesOf(render, "-lavfi")[0]).toMatch(/text='BD Studio'.*paletteuse$/);
+    expect(valuesOf(palette, "-vf")[0]).toMatch(/text='BD STUDIO'.*,palettegen$/);
+    expect(valuesOf(render, "-lavfi")[0]).toMatch(/text='BD STUDIO'.*paletteuse$/);
     expect(palette).not.toContain("-threads");
   });
 
@@ -392,8 +432,8 @@ describe("GIF transform coverage", () => {
     }
     expect(paletteGraph).toContain("[2:v]scale=96:-2");
     expect(renderGraph).toContain("[3:v]scale=96:-2");
-    expect(paletteGraph.indexOf("text='BD Studio'")).toBeLessThan(paletteGraph.indexOf("[2:v]scale=96:-2"));
-    expect(renderGraph.indexOf("text='BD Studio'")).toBeLessThan(renderGraph.indexOf("[3:v]scale=96:-2"));
+    expect(paletteGraph.indexOf("text='BD STUDIO'")).toBeLessThan(paletteGraph.indexOf("[2:v]scale=96:-2"));
+    expect(renderGraph.indexOf("text='BD STUDIO'")).toBeLessThan(renderGraph.indexOf("[3:v]scale=96:-2"));
     expect(renderGraph).toContain("[vimage][1:v]paletteuse[out]");
   });
 });

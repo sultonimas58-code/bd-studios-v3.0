@@ -1,12 +1,9 @@
 /** Joining several clips into one source video (see buildJoinArguments). */
 
 /** At most this many clips in one join. */
-export const MAX_JOIN_CLIPS = 10;
-/** Combined size of the clips; the joined output has to fit in the engine's memory too. */
+export const MAX_JOIN_CLIPS = 100;
+/** Soft guidance only: the engine's memory decides what fits, not this number. */
 export const MAX_JOIN_BYTES = 1024 * 1024 * 1024;
-/** Clips above about 1440p decode with far more memory, so fewer of them may be joined. */
-export const LARGE_CLIP_PIXELS = 2560 * 1440;
-export const MAX_LARGE_JOIN_CLIPS = 3;
 
 export interface JoinClipInfo {
   size: number;
@@ -19,12 +16,6 @@ export interface JoinClipInfo {
 export function joinProblem(clips: JoinClipInfo[]): string | null {
   if (clips.length < 2) return "Add at least one more clip to join.";
   if (clips.length > MAX_JOIN_CLIPS) return `A join holds up to ${MAX_JOIN_CLIPS} clips.`;
-  const bytes = clips.reduce((sum, clip) => sum + clip.size, 0);
-  if (bytes > MAX_JOIN_BYTES) return "These clips are over 1 GB together, more than the browser can join. Remove some or use shorter clips.";
-  const large = clips.some((clip) => clip.width * clip.height > LARGE_CLIP_PIXELS);
-  if (large && clips.length > MAX_LARGE_JOIN_CLIPS) {
-    return `Clips larger than 1440p can be joined at most ${MAX_LARGE_JOIN_CLIPS} at a time.`;
-  }
   return null;
 }
 

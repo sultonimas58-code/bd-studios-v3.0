@@ -12,11 +12,13 @@ import {
   Scissors,
   SlidersHorizontal,
   Sparkles,
+  Stamp,
   Type,
   Volume2,
   Gauge,
   type LucideIcon,
 } from "lucide-react";
+import { useLanguage } from "./LanguageProvider";
 
 export const EDITOR_TOOL_ORDER = [
   "Trim",
@@ -24,6 +26,7 @@ export const EDITOR_TOOL_ORDER = [
   "Filter",
   "Animasi",
   "Teks",
+  "Watermark",
   "Overlay",
   "Kecepatan",
   "Subtitle",
@@ -41,6 +44,7 @@ export type PanelTarget =
   | "audio"
   | "adjust"
   | "text"
+  | "watermark"
   | "overlay"
   | "subtitle"
   | "export"
@@ -63,6 +67,7 @@ const TOOLS: Tool[] = [
   { label: "Filter", icon: SlidersHorizontal, target: "adjust" },
   { label: "Animasi", icon: Sparkles, target: "animation" },
   { label: "Teks", icon: Type, target: "text" },
+  { label: "Watermark", icon: Stamp, target: "watermark" },
   { label: "Overlay", icon: Layers, target: "overlay" },
   { label: "Kecepatan", icon: Gauge, target: "audio" },
   { label: "Subtitle", icon: Captions, target: "subtitle" },
@@ -74,6 +79,25 @@ const TOOLS: Tool[] = [
   { label: "Potong", icon: Crop, target: "crop" },
 ];
 
+/** English names for the tool ids above; the ids themselves stay untranslated because they drive panel routing. */
+const TOOL_ENGLISH: Record<EditorToolLabel, string> = {
+  Trim: "Trim",
+  Musik: "Music",
+  Filter: "Filter",
+  Animasi: "Animation",
+  Teks: "Text",
+  Watermark: "Watermark",
+  Overlay: "Overlay",
+  Kecepatan: "Speed",
+  Subtitle: "Subtitles",
+  "Peningkat HD": "HD enhancer",
+  "Latar belakang": "Background",
+  Volume: "Volume",
+  Playback: "Playback",
+  Mirror: "Mirror",
+  Potong: "Crop",
+};
+
 export default function EditorToolDock({
   enabled,
   activeLabel,
@@ -83,8 +107,9 @@ export default function EditorToolDock({
   activeLabel: EditorToolLabel | null;
   onSelectAction: (target: PanelTarget, label: EditorToolLabel) => void;
 }) {
+  const { text } = useLanguage();
   return (
-    <nav aria-label="Menu editor video" className="bd-editor-dock" data-testid="editor-tool-dock">
+    <nav aria-label={text("Menu editor video", "Video editor menu")} className="bd-editor-dock" data-testid="editor-tool-dock">
       <div className="bd-editor-tool-list">
         {TOOLS.map(({ label, icon: Icon, target }) => (
           <button
@@ -92,18 +117,18 @@ export default function EditorToolDock({
             type="button"
             disabled={!enabled}
             aria-pressed={activeLabel === label}
-            aria-label={label}
+            aria-label={text(label, TOOL_ENGLISH[label])}
             onClick={() => onSelectAction(target, label)}
             className="bd-editor-tool"
-            title={!enabled ? "Pilih video untuk mengaktifkan alat editor." : `Buka ${label}`}
+            title={!enabled ? text("Pilih video untuk mengaktifkan alat editor.", "Select a video to enable the editor tools.") : text(`Buka ${label}`, `Open ${TOOL_ENGLISH[label]}`)}
           >
             <Icon size={19} aria-hidden="true" />
-            <span>{label}</span>
+            <span>{text(label, TOOL_ENGLISH[label])}</span>
           </button>
         ))}
       </div>
-      {!enabled && <p className="bd-editor-dock-hint">Pilih video untuk membuka alat editor.</p>}
-      {enabled && <p className="bd-editor-dock-hint">Animasi hanya berlaku untuk klip video utama.</p>}
+      {!enabled && <p className="bd-editor-dock-hint">{text("Pilih video untuk membuka alat editor.", "Select a video to open the editor tools.")}</p>}
+      {enabled && <p className="bd-editor-dock-hint">{text("Animasi hanya berlaku untuk klip video utama.", "Animations only apply to the main video clip.")}</p>}
     </nav>
   );
 }

@@ -177,28 +177,27 @@ describe("undo/redo in the editor", () => {
   });
 });
 
-describe("web session privacy", () => {
-  it("does not restore browser projects or media after a new session", async () => {
+describe("saved browser session", () => {
+  it("restores the last project and its media after a new session", async () => {
     const file = videoFile();
     localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(savedProject(file)));
     vi.mocked(loadSessionFile).mockResolvedValue(file);
 
     const { result } = renderHook(() => useVideoEditor());
-    expect(result.current.file).toBeNull();
-    expect(result.current.recipe).toMatchObject({ trimStart: 0, trimEnd: null, rotate: 0 });
-    expect(loadSessionFile).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current.file).toBe(file));
+    expect(loadSessionFile).toHaveBeenCalled();
+    expect(result.current.recipe).toMatchObject({ preset: "square-1-1", trimStart: 4, trimEnd: 12, rotate: 90 });
   });
 
-  it("does not persist selected media or edit history to browser storage", async () => {
+  it("persists the selected media and edits in the browser", async () => {
     const { result } = renderHook(() => useVideoEditor());
     await openVideo(result);
     act(() => result.current.updateRecipe({ rotate: 270 }));
-    act(() => window.dispatchEvent(new Event("pagehide")));
 
-    expect(saveSessionFile).not.toHaveBeenCalled();
-    expect(localStorage.getItem(PROJECT_STORAGE_KEY)).toBeNull();
-    expect(localStorage.getItem(RECIPE_STORAGE_KEY)).toBeNull();
-    expect(result.current.storageStatus.sourceCopy).toBe("none");
+    await waitFor(() => expect(saveSessionFile).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.storageStatus.sourceCopy).toBe("saved"));
+    await waitFor(() => expect(localStorage.getItem(PROJECT_STORAGE_KEY)).not.toBeNull());
+    expect(localStorage.getItem(RECIPE_STORAGE_KEY)).not.toBeNull();
   });
 });
 

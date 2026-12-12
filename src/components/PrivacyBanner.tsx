@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ShieldCheck, X } from "lucide-react";
+import { useLanguage } from "./LanguageProvider";
 
 /** localStorage key holding the timestamp (ms) until which the banner stays hidden. */
 const DISMISS_KEY = "reframe_privacy_banner_dismissed_until";
@@ -14,6 +15,7 @@ const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
  * banner does not reappear for 7 days.
  */
 export default function PrivacyBanner() {
+  const { text } = useLanguage();
   // Rendered visible in the static HTML so first-time visitors see no layout
   // shift (it used to mount hidden and appear after hydration, pushing the
   // upload area down — the page's only measured CLS). For visitors who
@@ -53,7 +55,7 @@ export default function PrivacyBanner() {
   return (
     <div
       role="note"
-      aria-label="Privacy information"
+      aria-label={text("Informasi privasi", "Privacy information")}
       data-privacy-banner=""
       // Hairlines above and below instead of a card; same footprint as before
       // so the pre-paint hide/show never shifts layout.
@@ -67,18 +69,20 @@ export default function PrivacyBanner() {
       />
       <div className="min-w-0 text-sm leading-relaxed">
         <p className="font-medium text-[var(--text)]">
-          Your videos never leave your device.
+          {text("Video Anda tidak pernah meninggalkan perangkat Anda.", "Your videos never leave your device.")}
         </p>
         <p className="mt-0.5 text-[var(--muted)]">
-          Processing is done entirely in your browser using FFmpeg.wasm. No
-          server, no upload, no account required.
+          {text(
+            "Pemrosesan sepenuhnya dilakukan di browser Anda menggunakan FFmpeg.wasm. Tanpa server, tanpa unggahan, tanpa akun.",
+            "Processing is done entirely in your browser using FFmpeg.wasm. No server, no upload, no account required."
+          )}
         </p>
       </div>
       <button
         type="button"
         onClick={dismiss}
-        aria-label="Dismiss privacy notice"
-        title="Dismiss for 7 days"
+        aria-label={text("Tutup pemberitahuan privasi", "Dismiss privacy notice")}
+        title={text("Sembunyikan selama 7 hari", "Dismiss for 7 days")}
         className="btn btn-ghost btn-icon btn-sm absolute right-2 top-2"
       >
         <X size={16} aria-hidden="true" />

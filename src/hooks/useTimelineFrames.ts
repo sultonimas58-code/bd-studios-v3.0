@@ -48,12 +48,14 @@ const whenIdle = (fn: () => void): (() => void) => {
  * Filmstrip frames for the trim timeline, made by FFmpeg in its worker (off
  * the main thread) and cached in this browser. Starts once the browser is
  * idle, so the preview shows first. While `busy` (an export owns the engine)
- * it waits, and it resumes afterwards if the strip wasn't finished.
+ * it waits, and it resumes afterwards if the strip wasn't finished. With
+ * `enabled: false` it stays idle — the Android APK keeps it off until Trim
+ * is opened, so opening a video never loads FFmpeg behind a scroll.
  */
-export function useTimelineFrames(file: File | null, duration: number, busy: boolean): TimelineFrames {
+export function useTimelineFrames(file: File | null, duration: number, busy: boolean, enabled = true): TimelineFrames {
   const times = useMemo(
-    () => (file ? timelineFrameTimes(duration) : []),
-    [file, duration]
+    () => (file && enabled ? timelineFrameTimes(duration) : []),
+    [file, duration, enabled]
   );
   // `for` ties the state to one strip: a new video starts from empty without
   // an effect resetting state.
@@ -75,7 +77,7 @@ export function useTimelineFrames(file: File | null, duration: number, busy: boo
 
   useEffect(() => {
     const current = strip.current;
-    if (!file || times.length === 0 || busy || current.complete) return;
+    if (!file || !enabled || times.length === 0 || busy || current.complete) return;
     const controller = new AbortController();
 
     const show = (index: number, frame: CachedFrame) => {
@@ -140,7 +142,7 @@ export function useTimelineFrames(file: File | null, duration: number, busy: boo
       cancelIdle();
       controller.abort();
     };
-  }, [file, times, busy]);
+  }, [file, times, busy, enabled]);
 
   if (state.for !== times) return { times, frames: [], status: times.length ? "loading" : "idle", source: null };
   return { times, frames: state.frames, status: state.status, source: state.source };

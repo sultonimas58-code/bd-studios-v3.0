@@ -24,6 +24,9 @@ function release(): string {
 
 const nextConfig: NextConfig = {
   output: "export",
+  // The Android APK serves this static export from a local WebView server, so
+  // every route must exist as its own folder with an index.html.
+  trailingSlash: true,
   env: {
     NEXT_PUBLIC_DEPLOY_CONTEXT: deployContext(),
     NEXT_PUBLIC_RELEASE: release(),

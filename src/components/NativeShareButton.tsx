@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from './LanguageProvider';
 
 interface NativeShareButtonProps {
   /** The video file or blob to share */
@@ -17,11 +18,14 @@ interface NativeShareButtonProps {
 
 export function NativeShareButton({
   file,
-  title = 'BD Cut Studio Video',
-  text = 'Check out this video created with BD Cut Studio!',
+  title,
+  text,
   fileName = 'bd-cut-studio-video.mp4',
   className = ''
 }: NativeShareButtonProps) {
+  const { text: t } = useLanguage();
+  const shareTitle = title ?? t('Video BD Cut Studio', 'BD Cut Studio Video');
+  const shareText = text ?? t('Lihat video yang dibuat dengan BD Cut Studio!', 'Check out this video created with BD Cut Studio!');
   const [isSupported, setIsSupported] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
 
@@ -56,8 +60,8 @@ export function NativeShareButton({
       setIsSharing(true);
 
       await navigator.share({
-        title,
-        text,
+        title: shareTitle,
+        text: shareText,
         files: [shareFile]
       });
     } catch (error) {
@@ -81,7 +85,7 @@ export function NativeShareButton({
       onClick={handleShare}
       disabled={isSharing}
       type="button"
-      aria-label="Share video"
+      aria-label={t("Bagikan video", "Share video")}
       className={className || "btn btn-secondary"}
     >
       <svg
@@ -99,7 +103,7 @@ export function NativeShareButton({
           d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
         />
       </svg>
-      {isSharing ? 'Sharing...' : 'Share'}
+      {isSharing ? t("Membagikan...", "Sharing...") : t("Bagikan", "Share")}
     </button>
   );
 }

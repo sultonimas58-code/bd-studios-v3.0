@@ -15,6 +15,7 @@ import {
 } from "@/lib/exportProfiles";
 import type { EditRecipe } from "@/lib/types";
 import type { ProfileStoreStatus } from "@/hooks/useExportProfiles";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   recipe: EditRecipe;
@@ -26,13 +27,14 @@ interface Props {
   onDelete: (id: string) => ProfileChange;
 }
 
-const describe = (p: ExportProfile) => {
+const describe = (p: ExportProfile, text: (id: string, english: string) => string) => {
   const { width, height } = profileOutputSize(p.settings);
-  return `${width} × ${height} · ${p.settings.format.toUpperCase()} · ${p.settings.framing === "fit" ? "Fit" : "Fill"}`;
+  return `${width} × ${height} · ${p.settings.format.toUpperCase()} · ${p.settings.framing === "fit" ? text("Pas", "Fit") : text("Isi penuh", "Fill")}`;
 };
 
 /** Pick, save, rename and delete export profiles. Applying one is a single undo step. */
 export default function ExportProfiles({ recipe, userProfiles, status, onApply, onSave, onRename, onDelete }: Props) {
+  const { text } = useLanguage();
   const [name, setName] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -55,12 +57,12 @@ export default function ExportProfiles({ recipe, userProfiles, status, onApply, 
             onSubmit={(e) => {
               e.preventDefault();
               const change = onRename(p.id, renameValue);
-              report(change, "Profile renamed.");
+              report(change, text("Profil diganti nama.", "Profile renamed."));
               if (change.ok) setRenamingId(null);
             }}
           >
             <label className="sr-only" htmlFor={`rename-${p.id}`}>
-              New name for {p.name}
+              {text(`Nama baru untuk ${p.name}`, `New name for ${p.name}`)}
             </label>
             <input
               id={`rename-${p.id}`}
@@ -70,10 +72,10 @@ export default function ExportProfiles({ recipe, userProfiles, status, onApply, 
               className="field min-w-0 flex-1 text-sm"
             />
             <button type="submit" className="btn btn-secondary btn-sm">
-              Save
+              {text("Simpan", "Save")}
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRenamingId(null)}>
-              Cancel
+              {text("Batal", "Cancel")}
             </button>
           </form>
         </li>
@@ -84,16 +86,19 @@ export default function ExportProfiles({ recipe, userProfiles, status, onApply, 
         <button
           type="button"
           aria-pressed={active}
-          aria-label={`${p.name}, ${describe(p).replace(/ · /g, ", ")}`}
+          aria-label={`${p.name}, ${describe(p, text).replace(/ · /g, ", ")}`}
           onClick={() => {
             onApply(p.settings);
-            setMessage({ tone: "ok", text: `Applied “${p.name}”. Undo restores the previous settings.` });
+            setMessage({
+              tone: "ok",
+              text: text(`Diterapkan “${p.name}”. Urungkan untuk mengembalikan pengaturan sebelumnya.`, `Applied “${p.name}”. Undo restores the previous settings.`),
+            });
           }}
           className="btn btn-ghost btn-sm min-w-0 flex-1 justify-start text-left"
         >
           <span className="flex min-w-0 flex-1 flex-col items-start">
             <span className="truncate font-medium">{p.name}</span>
-            <span className="tabular text-2xs text-[var(--muted)]">{describe(p)}</span>
+            <span className="tabular text-2xs text-[var(--muted)]">{describe(p, text)}</span>
           </span>
           {active && <Check size={14} aria-hidden="true" className="shrink-0 text-[var(--accent-text)]" />}
         </button>
@@ -104,14 +109,14 @@ export default function ExportProfiles({ recipe, userProfiles, status, onApply, 
                 type="button"
                 className="btn btn-danger btn-sm"
                 onClick={() => {
-                  report(onDelete(p.id), `Deleted “${p.name}”.`);
+                  report(onDelete(p.id), text(`Dihapus “${p.name}”.`, `Deleted “${p.name}”.`));
                   setConfirmDeleteId(null);
                 }}
               >
-                Delete
+                {text("Hapus", "Delete")}
               </button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDeleteId(null)}>
-                Keep
+                {text("Pertahankan", "Keep")}
               </button>
             </span>
           ) : (
@@ -119,7 +124,7 @@ export default function ExportProfiles({ recipe, userProfiles, status, onApply, 
               <button
                 type="button"
                 className="btn btn-ghost btn-icon btn-sm"
-                aria-label={`Rename ${p.name}`}
+                aria-label={text(`Ganti nama ${p.name}`, `Rename ${p.name}`)}
                 onClick={() => {
                   setRenamingId(p.id);
                   setRenameValue(p.name);
@@ -130,7 +135,7 @@ export default function ExportProfiles({ recipe, userProfiles, status, onApply, 
               <button
                 type="button"
                 className="btn btn-ghost btn-icon btn-sm"
-                aria-label={`Delete ${p.name}`}
+                aria-label={text(`Hapus ${p.name}`, `Delete ${p.name}`)}
                 onClick={() => setConfirmDeleteId(p.id)}
               >
                 <Trash2 size={13} aria-hidden="true" />
@@ -143,14 +148,14 @@ export default function ExportProfiles({ recipe, userProfiles, status, onApply, 
 
   return (
     <div className="space-y-4">
-      <ul aria-label="Built-in profiles" className="space-y-1">
+      <ul aria-label={text("Profil bawaan", "Built-in profiles")} className="space-y-1">
         {BUILT_IN_PROFILES.map(row)}
       </ul>
 
       {userProfiles.length > 0 && (
         <div>
-          <p className="mb-1 px-1 text-2xs text-[var(--muted)]">Your profiles</p>
-          <ul aria-label="Your profiles" className="space-y-1">
+          <p className="mb-1 px-1 text-2xs text-[var(--muted)]">{text("Profil Anda", "Your profiles")}</p>
+          <ul aria-label={text("Profil Anda", "Your profiles")} className="space-y-1">
             {userProfiles.map(row)}
           </ul>
         </div>
@@ -161,35 +166,37 @@ export default function ExportProfiles({ recipe, userProfiles, status, onApply, 
         onSubmit={(e) => {
           e.preventDefault();
           const change = onSave(name, current);
-          report(change, `Saved “${name.trim()}” with the current size, framing, format and quality.`);
+          report(change, text(`Disimpan “${name.trim()}” dengan ukuran, pembingkaian, format, dan kualitas saat ini.`, `Saved “${name.trim()}” with the current size, framing, format and quality.`));
           if (change.ok) setName("");
         }}
       >
         <label htmlFor="profile-name" className="block text-xs text-[var(--text-secondary)]">
-          Save the current output settings as a profile
+          {text("Simpan pengaturan keluaran saat ini sebagai profil", "Save the current output settings as a profile")}
         </label>
         <div className="flex gap-2">
           <input
             id="profile-name"
             value={name}
             maxLength={MAX_PROFILE_NAME}
-            placeholder="Profile name"
+            placeholder={text("Nama profil", "Profile name")}
             onChange={(e) => setName(e.target.value)}
             disabled={status.readOnly}
             className="field min-w-0 flex-1 text-sm"
           />
           <button type="submit" className="btn btn-secondary btn-sm" disabled={status.readOnly || !name.trim()}>
-            Save profile
+            {text("Simpan profil", "Save profile")}
           </button>
         </div>
         <p className="text-2xs text-[var(--muted)]">
-          Profiles keep size, framing, format and quality only, never trims, edits or the video. They are saved in
-          this browser.
+          {text(
+            "Profil hanya menyimpan ukuran, pembingkaian, format, dan kualitas — tidak pernah potongan, editan, atau videonya. Profil disimpan di browser ini.",
+            "Profiles keep size, framing, format and quality only, never trims, edits or the video. They are saved in this browser.",
+          )}
         </p>
       </form>
 
       {notes.length > 0 && (
-        <ul className="callout callout-info flex-col items-stretch gap-1 text-xs" aria-label="Notes about the current output">
+        <ul className="callout callout-info flex-col items-stretch gap-1 text-xs" aria-label={text("Catatan tentang keluaran saat ini", "Notes about the current output")}>
           {notes.map((n) => (
             <li key={n}>{n}</li>
           ))}

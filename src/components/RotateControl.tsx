@@ -3,6 +3,7 @@
 import { EditRecipe } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { RotateCw } from "lucide-react";
+import { useLanguage } from "./LanguageProvider";
 
 interface Props {
   recipe: EditRecipe;
@@ -12,6 +13,7 @@ interface Props {
 const ROTATIONS = [0, 90, 180, 270] as const;
 
 export default function RotateControl({ recipe, onChange }: Props) {
+  const { text } = useLanguage();
   return (
     <div className="flex gap-2">
       {ROTATIONS.map((deg) => {
@@ -21,7 +23,7 @@ export default function RotateControl({ recipe, onChange }: Props) {
             type="button"
             key={deg}
             onClick={() => onChange({ rotate: deg })}
-            aria-label={`${deg}° rotation`}
+            aria-label={text(`${deg}° rotasi`, `${deg}° rotation`)}
             aria-pressed={active}
             className="choice tabular flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center gap-1 px-3 py-2.5"
           >

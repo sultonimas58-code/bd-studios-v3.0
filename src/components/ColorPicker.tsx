@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Pipette } from 'lucide-react';
+import { useLanguage } from "./LanguageProvider";
 
 interface ColorPickerProps {
     value: string;
@@ -59,6 +60,7 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
     onChange,
     label,
 }) => {
+    const { text } = useLanguage();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [open, setOpen] = useState(false);
 
@@ -221,7 +223,7 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
                     type="button"
                     onClick={() => setOpen(!open)}
                     className={`flex items-center gap-3 ${getGlassyClasses()} p-1.5 border border-[var(--border)] hover:bg-[var(--border)] active:scale-95 transition-transform`}
-                    aria-label="Open custom palette"
+                    aria-label={text("Buka palet warna khusus", "Open custom palette")}
                 >
                     <span
                         className='w-7 h-6 rounded border border-white border-opacity-20 inline-block flex-shrink-0 shadow-inner'
@@ -290,7 +292,7 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
                                     type="button"
                                     onClick={handleEyeDropper}
                                     className={`${getGlassyClasses()} p-1 border border-[var(--border)] hover:bg-[var(--border)] text-[var(--text)] flex-shrink-0`}
-                                    aria-label="Pick color from screen"
+                                    aria-label={text("Ambil warna dari layar", "Pick color from screen")}
                                 >
                                     <Pipette size={14} />
                                 </button>

@@ -195,6 +195,8 @@ export type HistoryAction =
   | { type: "edit"; update: (prev: EditState) => EditState; now: number }
   /** Starts a fresh history (new source video, restored or deleted project). */
   | { type: "reset"; update: (prev: EditState) => EditState }
+  /** Restores a saved undo/redo stack from the previous session. */
+  | { type: "hydrate"; past: EditState[]; present: EditState; future: EditState[] }
   | { type: "undo" }
   | { type: "redo" };
 
@@ -204,6 +206,14 @@ export function historyReducer(history: EditHistory, action: HistoryAction): Edi
       return recordEdit(history, action.update(history.present), action.now);
     case "reset":
       return createHistory(action.update(history.present));
+    case "hydrate":
+      return {
+        past: action.past.slice(-HISTORY_LIMIT),
+        present: action.present,
+        future: action.future.slice(0, HISTORY_LIMIT),
+        lastKey: null,
+        lastAt: 0,
+      };
     case "undo":
       return undo(history);
     case "redo":

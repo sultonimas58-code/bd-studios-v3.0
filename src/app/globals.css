@@ -824,7 +824,7 @@ html[data-privacy-dismissed] [data-privacy-banner] {
 
 
 /* Native Android editor palette; the web theme remains unchanged. */
-html[data-native-android="true"] {
+html[data-native-android="true"].dark {
   color-scheme: dark;
   --bg: #08090e;
   --surface: #11131a;
@@ -867,7 +867,7 @@ html[data-native-android="true"] body {
 
 html[data-native-android="true"] header {
   border-color: var(--border);
-  background: rgba(8, 9, 14, 0.96);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
 }
 
 html[data-native-android="true"] .panel {
@@ -884,8 +884,8 @@ html[data-native-android="true"] .btn-primary:hover {
   background: var(--accent-hover);
 }
 
-html[data-native-android="true"] .field,
-html[data-native-android="true"] .choice {
+html[data-native-android="true"].dark .field,
+html[data-native-android="true"].dark .choice {
   color-scheme: dark;
 }
 
@@ -1007,10 +1007,8 @@ html[data-native-android="true"] .native-bottom-nav {
   align-items: stretch;
   justify-content: space-around;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(12, 13, 18, 0.96);
+  background: #0c0d12;
   padding: 0.55rem 0.35rem max(0.55rem, env(safe-area-inset-bottom));
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
 }
 
 html[data-native-android="true"] .native-bottom-nav > a {
@@ -1073,8 +1071,7 @@ html[data-native-android="true"] [id] {
 .bd-header {
   position: sticky; top: 0; z-index: 40; width: 100%;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
-  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  background: var(--bg);
 }
 .bd-header-inner {
   display: flex; min-height: 64px; max-width: 1440px; align-items: center;
@@ -1170,7 +1167,6 @@ html[data-native-android="true"] [id] {
   padding: 12px clamp(16px, 4vw, 40px);
   border-bottom: 1px solid rgba(255,255,255,.11);
   background: rgba(13, 5, 35, .22);
-  backdrop-filter: blur(14px);
 }
 .bd-home-brand { display: inline-flex; min-width: 0; align-items: center; gap: 12px; color: #fff; text-decoration: none; }
 .bd-home-logo { border-radius: 13px; box-shadow: 0 5px 26px rgba(163, 39, 255, .38); }
@@ -1180,6 +1176,8 @@ html[data-native-android="true"] [id] {
 .bd-home-brand-copy small { border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 3px 7px; color: rgba(255,255,255,.78); font-size: 9px; letter-spacing: .04em; }
 .bd-home-settings { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; background: rgba(18,7,55,.48); color: #fff; transition: transform .16s ease, background .16s ease; }
 .bd-home-settings:hover { transform: rotate(12deg); background: rgba(124,37,236,.56); }
+.bd-home-simple { display: grid; width: 100%; min-height: min(820px, calc(100svh - 76px)); place-items: center; padding: clamp(28px, 6vw, 74px) clamp(18px, 5vw, 60px); }
+.bd-home-start { min-width: 220px; margin-top: 0; padding-inline: 34px; box-shadow: 0 18px 46px rgba(110, 29, 204, .45), inset 0 1px rgba(255,255,255,.28); }
 .bd-home-hero { position: relative; display: grid; width: min(100%, 1180px); min-height: min(820px, calc(100svh - 76px)); grid-template-columns: minmax(0, 1fr) minmax(270px, .92fr); align-items: center; gap: clamp(18px, 5vw, 72px); margin: 0 auto; padding: clamp(28px, 6vw, 74px) clamp(18px, 5vw, 60px); }
 .bd-home-orbit { position: absolute; z-index: 0; pointer-events: none; border: 1px solid rgba(216, 157, 255, .19); border-radius: 50%; }
 .bd-home-orbit-one { top: 9%; right: -13%; width: min(56vw, 650px); aspect-ratio: 1; box-shadow: 0 0 80px rgba(141, 43, 244, .18), inset 0 0 50px rgba(141, 43, 244, .08); }
@@ -1203,7 +1201,9 @@ html[data-native-android="true"] [id] {
 .bd-settings-card { width: min(100%, 760px); overflow: hidden; margin: 20px auto 0; border: 1px solid var(--border); border-radius: 25px; background: var(--surface); box-shadow: var(--shadow-overlay); }
 .bd-settings-hero { padding: clamp(24px, 5vw, 42px); background: linear-gradient(115deg, #6520d6, #a12bea 68%, #bd37f4); color: #fff; }
 .bd-settings-hero p { margin: 0; color: rgba(255,255,255,.77); font-size: 11px; font-weight: 800; letter-spacing: .2em; }
-.bd-settings-hero h1 { margin: 11px 0 5px; font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 850; letter-spacing: -.045em; line-height: 1.04; }
+.bd-settings-hero h1 { margin: 11px 0 5px; color: #fff; font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 850; letter-spacing: -.045em; line-height: 1.04; }
+/* Global heading colours follow the theme; keep the hero readable on its gradient. */
+.bd-settings-hero h2, .bd-settings-hero h3, .bd-settings-hero strong { color: #fff; }
 .bd-settings-hero span { color: rgba(255,255,255,.85); font-size: 15px; font-weight: 600; }
 .bd-settings-option { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: 22px clamp(18px, 4vw, 32px); border-bottom: 1px solid var(--border); }
 .bd-settings-label { display: flex; min-width: 200px; align-items: center; gap: 13px; }
@@ -1224,10 +1224,16 @@ html[data-native-android="true"] [id] {
 .bd-creator-credit span,.bd-creator-credit small,.bd-version-note { color: var(--muted); font-size: 12px; }
 .bd-creator-credit strong { font-size: 16px; }
 .bd-version-note { margin-top: 14px !important; }
+.bd-settings-contact { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 20px; }
+.bd-settings-contact h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.bd-settings-contact > p { margin: 8px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.7; }
+.bd-settings-contact .bd-instagram-link { margin-top: 14px; }
+.bd-copyright-note { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 
 @media (max-width: 720px) {
   .bd-home-header { min-height: 66px; }
   .bd-home-logo { width: 42px; height: 42px; }
+  .bd-home-simple { min-height: calc(100svh - 66px); }
   .bd-home-hero { min-height: calc(100svh - 66px); grid-template-columns: 1fr; gap: 22px; align-content: center; padding-block: 26px 48px; text-align: center; }
   .bd-home-film-art { width: min(61vw, 315px); }
   .bd-home-copy { justify-self: center; }
@@ -1243,3 +1249,231 @@ html[data-native-android="true"] [id] {
 @media (prefers-reduced-motion: reduce) {
   .bd-home-settings,.bd-start-button { transition: none; }
 }
+
+/*
+ * Touch scrolling around the preview: vertical swipes over the picture scroll
+ * the page instead of being swallowed by the video element, and phones keep
+ * the preview short enough that a swipe can start outside it.
+ */
+.frame-reveal,
+.frame-reveal video {
+  touch-action: pan-y;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --preview-max-height: 56dvh;
+  }
+}
+
+html[data-native-android="true"].dark {
+  --preview-max-height: 52dvh;
+}
+
+/* In-app fullscreen preview (works in the APK WebView, unlike the browser API). */
+.bd-preview-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 100;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  max-width: none !important;
+  aspect-ratio: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+}
+.bd-preview-fullscreen video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.bd-preview-exit {
+  position: absolute;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  right: calc(0.75rem + env(safe-area-inset-right));
+  z-index: 30;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+/* Timeline under the preview: filmstrip, trim range and playhead. */
+.bd-timeline { display: grid; gap: 8px; }
+.bd-timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bd-timeline-title { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.bd-timeline-time { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.bd-timeline-track {
+  position: relative;
+  height: 56px;
+  border: 1px solid var(--viewer-frame);
+  border-radius: 4px;
+  background: var(--viewer);
+  overflow: hidden;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+.bd-timeline-frames { position: absolute; inset: 0; display: flex; }
+.bd-timeline-frames img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; }
+.bd-timeline-placeholder { display: grid; width: 100%; place-items: center; color: var(--viewer-muted); font-size: 11px; }
+.bd-timeline-dim { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, .55); pointer-events: none; }
+.bd-timeline-handle {
+  position: absolute; top: 0; bottom: 0; width: 14px; margin-left: -7px;
+  border: 0; border-radius: 3px; background: var(--accent);
+  cursor: ew-resize; touch-action: none;
+}
+.bd-timeline-handle::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2px; height: 18px; margin: -9px 0 0 -1px; border-radius: 2px; background: rgba(255, 255, 255, .85); }
+.bd-timeline-handle.is-active { filter: brightness(1.15); }
+.bd-timeline-playhead {
+  position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+  background: #fff; box-shadow: 0 0 6px rgba(0, 0, 0, .7); pointer-events: none;
+}
+
+/* Multi-track timeline: text bars, image overlay bar, video filmstrip. */
+.bd-timeline-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.bd-timeline-add {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--text); font-size: 11px; font-weight: 600;
+}
+.bd-timeline-add.is-on { border-color: var(--accent); color: var(--accent); }
+.bd-timeline-body { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 6px; }
+.bd-timeline-labels {
+  display: grid; grid-template-rows: 30px 24px 24px 56px; gap: 4px;
+  align-items: center; color: var(--muted); font-size: 9px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.bd-timeline-tracks {
+  position: relative; display: grid; grid-template-rows: 30px 24px 24px 56px; gap: 4px;
+  touch-action: none; user-select: none;
+}
+.bd-track {
+  position: relative; overflow: hidden; border: 1px solid var(--viewer-frame);
+  border-radius: 4px; background: var(--viewer);
+}
+.bd-track-text { background: rgba(255, 255, 255, .03); }
+.bd-track-empty {
+  position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  border: 1px dashed var(--border); border-radius: 4px; background: transparent;
+  color: var(--muted); font-size: 10px;
+}
+.bd-clip {
+  position: absolute; top: 2px; bottom: 2px; display: inline-flex; align-items: center; gap: 5px;
+  min-width: 14px; padding: 0 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 4px; background: rgba(122, 72, 220, .55); color: #fff; font-size: 10px;
+  text-align: left; white-space: nowrap;
+}
+.bd-clip.is-selected { border-color: #fff; background: rgba(145, 92, 246, .8); box-shadow: 0 0 0 1px #fff inset; }
+.bd-clip-label { overflow: hidden; text-overflow: ellipsis; }
+.bd-clip-text { cursor: grab; }
+.bd-clip-text:active { cursor: grabbing; }
+.bd-clip-overlay { background: rgba(30, 130, 180, .55); }
+.bd-clip-handle {
+  position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize;
+  background: rgba(255, 255, 255, .35);
+}
+.bd-clip-handle.is-start { left: 0; border-radius: 4px 0 0 4px; }
+.bd-clip-handle.is-end { right: 0; border-radius: 0 4px 4px 0; }
+.bd-timeline-playhead { top: 0; bottom: 0; }
+
+.bd-clip-audio { background: rgba(40, 150, 100, .55); }
+.bd-track-audio { background: rgba(255, 255, 255, .02); }
+
+/* Video track with several clips, and the clip toolbar under the timeline. */
+.bd-track-segments { display: flex; gap: 2px; padding: 2px; background: var(--viewer); }
+.bd-segment {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; min-width: 0; flex-basis: 0;
+  padding: 0 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .18); border-radius: 3px;
+  background: rgba(70, 70, 90, .85); color: #fff; font-size: 10px; white-space: nowrap;
+}
+.bd-segment.is-selected { border-color: #fff; background: rgba(120, 90, 210, .85); }
+.bd-segment-index {
+  display: inline-grid; place-items: center; min-width: 14px; height: 14px; border-radius: 3px;
+  background: rgba(255, 255, 255, .2); font-size: 9px; font-weight: 700;
+}
+.bd-clipbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bd-clipbar-btn {
+  display: inline-grid; place-items: center; width: 30px; height: 30px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text);
+}
+.bd-clipbar-btn:disabled { opacity: .35; }
+.bd-clipbar-note { color: var(--muted); font-size: 10px; }
+
+/* Home screen follows the app theme: white in light mode, deep purple in dark. */
+html:not(.dark) .bd-home-shell { color: var(--text); background: #ffffff; }
+html:not(.dark) .bd-home-header { border-bottom-color: var(--border); background: rgba(255, 255, 255, .86); }
+html:not(.dark) .bd-home-brand { color: var(--text); }
+html:not(.dark) .bd-home-brand-copy small { border-color: var(--border); color: var(--muted); }
+html:not(.dark) .bd-home-settings { border-color: var(--border); background: var(--surface); color: var(--text); }
+html:not(.dark) .bd-home-settings:hover { background: var(--surface-2); }
+html:not(.dark) .bd-home-simple { background: transparent; }
+
+/* Ready-made filter gallery. */
+.bd-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bd-filter-chip {
+  display: grid; gap: 4px; min-width: 0; padding: 4px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 9px; font-weight: 600;
+  text-align: center; overflow: hidden;
+}
+.bd-filter-chip.is-active { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent) inset; }
+.bd-filter-swatch { display: block; width: 100%; aspect-ratio: 1; border-radius: 5px; }
+.bd-filter-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Free layers above the video: any text, image or music can share a row. */
+.bd-track-free { background: rgba(255, 255, 255, .025); }
+html:not(.dark) .bd-track-free { background: rgba(0, 0, 0, .03); }
+
+/* Watermark studio: preview, model cards and position picker. */
+.bd-wm-preview {
+  position: relative; display: grid; aspect-ratio: 16 / 9; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: radial-gradient(ellipse at 70% 20%, rgba(124, 58, 237, .45), transparent 60%), #120a1f;
+}
+.bd-wm-preview-tag { position: absolute; color: #fff; font-weight: 600; line-height: 1.15; max-width: 88%; overflow: hidden; white-space: nowrap; }
+.bd-wm-preview-tag.is-top-left { top: 0; left: 0; }
+.bd-wm-preview-tag.is-top-right { top: 0; right: 0; }
+.bd-wm-preview-tag.is-bottom-left { bottom: 0; left: 0; }
+.bd-wm-preview-tag.is-bottom-right { bottom: 0; right: 0; }
+.bd-wm-preview-tag.is-center { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.bd-wm-preview-tag.is-model1 { padding-block: 2px; border-block: 1px solid currentColor; }
+.bd-wm-preview-tag.is-model2 { padding: 3px 7px; border: 1px solid rgba(255,255,255,.45); background: rgba(0,0,0,.35); font-weight: 800; }
+.bd-wm-preview-tag.is-model3 { padding-bottom: 3px; border-bottom: 1px solid rgba(255,255,255,.6); font-style: italic; font-weight: 500; }
+
+.bd-wm-model {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; text-align: left;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
+}
+.bd-wm-model.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.bd-wm-model-sample {
+  display: grid; width: 78px; height: 46px; flex: 0 0 auto; place-items: center; overflow: hidden;
+  border-radius: 6px; background: #150c24; color: #fff; font-size: 9px; letter-spacing: .12em;
+}
+.bd-wm-model-sample.is-model1 { border-block: 1px solid rgba(255,255,255,.7); margin: 0 8px; }
+.bd-wm-model-sample.is-model2 { border: 1px solid rgba(255,255,255,.5); background: #2a2140; font-weight: 800; }
+.bd-wm-model-sample.is-model3 { border-bottom: 1px solid rgba(255,255,255,.7); font-style: italic; letter-spacing: .02em; font-size: 13px; }
+.bd-wm-model-copy { display: grid; gap: 2px; min-width: 0; }
+.bd-wm-model-copy strong { font-size: 12px; font-weight: 700; }
+.bd-wm-model-copy small { color: var(--muted); font-size: 10px; line-height: 1.4; }
+
+.bd-wm-position-grid { display: grid; max-width: 210px; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.bd-wm-position { height: 42px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.bd-wm-position.is-active { border-color: var(--accent); background: var(--accent); }
+.bd-wm-clear { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; color: var(--muted); font-size: 11px; font-weight: 600; }
+.bd-wm-clear:hover { color: var(--text); }
+
+/* High contrast follows the active theme: black on white in light mode. */
+html:not(.dark)[data-theme="high-contrast"] {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #ffffff;
+  --border: #000000; --border-strong: #000000;
+  --text: #000000; --text-secondary: #000000; --muted: #000000;
+  --selected: #0000ee; --selected-bg: #ffffff; --on-selected: #ffffff; --control: #000000;
+  color-scheme: light;
+}
+
+/* The home header stays readable in light mode whatever the contrast palette is. */
+html:not(.dark) .bd-home-brand,
+html:not(.dark) .bd-home-brand-copy strong,
+html:not(.dark) .bd-home-brand-copy > span { color: #121211; }
+html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a4744; }
+
+/* Backdrop blur is disabled app-wide: WebView repaints it every scroll frame. */
