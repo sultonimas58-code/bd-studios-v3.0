@@ -65,7 +65,7 @@ Hasilnya ada di `android/app/build/outputs/apk/debug/app-debug.apk`. APK siap pa
 SHA-256 APK:
 
 ```text
-3e3c1733df71410e7659d8da29fddc3e04eb69d113ac5d4ef4d4a21844441c29
+97a6a351af5a5204d046ea881ed62b5e7d348dfdef29593d4f230b7fdca137e4
 ```
 
 Prasyarat JDK dan Android SDK, langkah build, plugin penyimpanan `MediaSaver`, serta pemecahan masalah dijelaskan di [docs/ANDROID_APK.md](docs/ANDROID_APK.md).
