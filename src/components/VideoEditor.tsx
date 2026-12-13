@@ -7,7 +7,7 @@ import { TextOverlay, isAudioFormat } from "@/lib/types";
 import FileUpload from "./FileUpload";
 import PrivacyBanner from "./PrivacyBanner";
 import VideoPreview from "./VideoPreview";
-import PresetSelector from "./PresetSelector";
+import ResolutionControl from "./ResolutionControl";
 import FramingControl from "./FramingControl";
 import TrimControl from "./TrimControl";
 import RotateControl from "./RotateControl";
@@ -629,12 +629,9 @@ export default function VideoEditor() {
         </header>
         <div className="panel space-y-5 p-5 sm:p-6">
           <p className="text-sm leading-6 text-[var(--muted)]">
-            {text("Atur format, ukuran, dan kualitas video. Tekan Ekspor untuk mulai merender.", "Choose the format, size and quality. Press Export to start rendering.")}
+            {text("Rasio video sudah dipilih di editor. Di sini cukup pilih resolusi, lalu tekan Ekspor.", "The video ratio was chosen in the editor. Here you only pick the resolution, then press Export.")}
           </p>
-          <div className="space-y-2">
-            <p className="label">{text("Resolusi dan frame", "Resolution and frame")}</p>
-            <PresetSelector recipe={recipe} onChange={updateRecipe} />
-          </div>
+          {!isAudioFormat(recipe.format) && <ResolutionControl recipe={recipe} onChange={updateRecipe} />}
           <FormatSelector recipe={recipe} onChange={updateRecipe} />
           <ExportSettings recipe={recipe} duration={duration} onChange={updateRecipe} />
           <dl className="grid grid-cols-3 divide-x divide-[var(--border)] border-y border-[var(--border)] py-3 text-xs">
@@ -697,7 +694,7 @@ export default function VideoEditor() {
             </p>
             {status === "exporting" ? (
               <>
-                <p className="display text-6xl tabular">{progress}<span className="marker ml-1 text-3xl text-[var(--text-secondary)]">%</span></p>
+                <p className="display text-6xl tabular" data-testid="render-percent">{Math.round(progress)}<span className="marker ml-1 text-3xl text-[var(--text-secondary)]">%</span></p>
                 <div className="progress-track" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
                   <div className="progress-fill" style={{ transform: `scaleX(${progress / 100})` }} />
                 </div>
@@ -705,7 +702,19 @@ export default function VideoEditor() {
             ) : (
               <div className="progress-track progress-indeterminate" aria-hidden="true" />
             )}
-            <button type="button" onClick={cancelExport} className="btn btn-secondary">
+            {exportNotice && (
+              <p role="status" className="text-sm leading-6 text-[var(--muted)]" data-testid="export-notice">
+                {exportNotice}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                cancelExport();
+                setScreen("edit");
+              }}
+              className="btn btn-secondary"
+            >
               {text("Batalkan render", "Cancel export")}
             </button>
           </div>
@@ -719,7 +728,14 @@ export default function VideoEditor() {
           />
         )}
 
-        {!processing && status === "error" && (
+        {!processing && status === "error" && !error && exportNotice && (
+          <div className="panel space-y-4 p-6" role="status">
+            <div className="progress-track progress-indeterminate" aria-hidden="true" />
+            <p className="text-sm leading-6 text-[var(--muted)]">{exportNotice}</p>
+          </div>
+        )}
+
+        {!processing && status === "error" && (error || !exportNotice) && (
           <div className="panel space-y-4 p-6">
             <div role="alert" className="callout callout-error">
               <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--error)]" />
@@ -810,6 +826,7 @@ export default function VideoEditor() {
                       fullscreen={fullscreen}
                       onFullscreenChange={setFullscreen}
                       onPlayingChange={setPlaying}
+                      onCropChange={(crop) => updateRecipe({ crop })}
                       cropEditor={
                         openSections.crop
                           ? { ratio: aspectRatio(cropAspect, outputRatio), onChange: (crop) => updateRecipe({ crop }) }
@@ -1047,6 +1064,10 @@ export default function VideoEditor() {
                     source={videoMetadata}
                     onAspectChange={setCropAspect}
                     onChange={(crop) => updateRecipe({ crop })}
+                    onConfirm={() => {
+                      setOpenSections((open) => Object.fromEntries(Object.keys(open).map((key) => [key, false])) as typeof open);
+                      setActiveTool(null);
+                    }}
                   />
                 </AccordionSection>
 

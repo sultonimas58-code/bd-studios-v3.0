@@ -1344,14 +1344,36 @@ html[data-native-android="true"].dark {
 .bd-timeline-add.is-on { border-color: var(--accent); color: var(--accent); }
 .bd-timeline-body { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 6px; }
 .bd-timeline-labels {
-  display: grid; grid-template-rows: 30px 24px 24px 56px; gap: 4px;
+  display: grid; grid-template-rows: 18px 26px 24px 24px 56px; gap: 4px;
   align-items: center; color: var(--muted); font-size: 9px; font-weight: 700;
   letter-spacing: .06em; text-transform: uppercase;
 }
 .bd-timeline-tracks {
-  position: relative; display: grid; grid-template-rows: 30px 24px 24px 56px; gap: 4px;
+  position: relative; display: grid; grid-template-rows: 26px 24px 24px 56px; gap: 4px;
   touch-action: none; user-select: none;
 }
+/* The strip is wider than the screen on long videos: it scrolls under a
+   fixed playhead, with a seconds ruler on top (0s 10s 20s …). */
+.bd-timeline-viewport {
+  position: relative; min-width: 0; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.bd-timeline-viewport::-webkit-scrollbar { display: none; }
+.bd-timeline-content { position: relative; min-width: 100%; }
+.bd-timeline-ruler { position: relative; height: 18px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.bd-ruler-tick {
+  position: absolute; top: 0; bottom: 0; padding-left: 4px;
+  border-left: 1px solid var(--border-strong); color: var(--muted);
+  font-size: 10px; line-height: 18px; font-variant-numeric: tabular-nums;
+}
+.bd-ruler-spacer { display: block; }
+.bd-timeline-playhead { top: 0; bottom: 0; z-index: 5; }
+.bd-centre-guide {
+  position: absolute; background: #fff; box-shadow: 0 0 4px rgba(0, 0, 0, .65);
+  pointer-events: none; z-index: 6;
+}
+.bd-centre-guide.is-v { top: 0; bottom: 0; left: 50%; width: 1px; }
+.bd-centre-guide.is-h { left: 0; right: 0; top: 50%; height: 1px; }
 .bd-track {
   position: relative; overflow: hidden; border: 1px solid var(--viewer-frame);
   border-radius: 4px; background: var(--viewer);
@@ -1555,6 +1577,9 @@ html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a474
   }
 
   /* Undo · redo · play · fullscreen, right under the picture. */
+  .bd-preview-custom-controls {
+    display: none;
+  }
   .bd-preview-controls {
     display: flex;
     flex: none;
@@ -1626,19 +1651,33 @@ html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a474
     font-size: 0.7rem;
   }
   .bd-timeline-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+  .bd-timeline-labels {
+    grid-template-rows: 14px 20px 18px 18px 32px;
+    gap: 2px;
+    font-size: 7px;
+    letter-spacing: 0;
   }
   .bd-timeline-tracks {
-    grid-template-rows: 46px;
-    gap: 0;
+    grid-template-rows: 20px 18px 18px 32px;
+    gap: 2px;
   }
-  .bd-timeline-labels,
+  .bd-timeline-ruler {
+    height: 14px;
+    margin-bottom: 2px;
+  }
+  .bd-ruler-tick {
+    font-size: 8px;
+    line-height: 14px;
+    padding-left: 2px;
+  }
   .bd-track-free {
-    display: none;
+    display: block;
   }
   .bd-track-video {
-    height: 46px;
+    height: 32px;
   }
   .bd-clipbar {
     order: 3;

@@ -95,6 +95,10 @@ function projectPersistenceEnabled(): boolean {
  * reported as stuck (export_cancelled.stuck): the user gave up on a hang.
  */
 const STUCK_CANCEL_MS = 60_000;
+/** A render that reports no new progress for this long is restarted. */
+const STALL_RESTART_MS = 75_000;
+/** Automatic restarts before the export reports an error. */
+const MAX_AUTO_RETRIES = 2;
 
 /** A saved project whose source video has to be chosen again. */
 export interface PendingRecovery {
@@ -380,18 +384,33 @@ export function useVideoEditor() {
   /** When the export progress percentage last changed (see STUCK_CANCEL_MS). */
   const lastProgressAtRef = useRef(0);
   const lastProgressRef = useRef(-1);
+  const lastProgressPaintRef = useRef(0);
   const trackProgress = useCallback((percent: number) => {
-    if (percent !== lastProgressRef.current) {
-      lastProgressRef.current = percent;
-      lastProgressAtRef.current = Date.now();
-    }
-    setProgress(percent);
+    // Whole numbers only: the render page never shows decimals, and rounding
+    // also cuts the number of React renders per second.
+    const pct = Number.isFinite(percent) ? Math.max(0, Math.min(100, Math.round(percent))) : 0;
+    if (pct === lastProgressRef.current) return;
+    lastProgressRef.current = pct;
+    lastProgressAtRef.current = Date.now();
+    // FFmpeg reports many times per second; repainting at most ~5 times a
+    // second keeps the main thread (and the Cancel button) responsive.
+    const now = Date.now();
+    if (pct !== 0 && pct !== 100 && now - lastProgressPaintRef.current < 200) return;
+    lastProgressPaintRef.current = now;
+    setProgress(pct);
   }, []);
   /** The export attempt in progress, which reports its single outcome. */
   const exportAttemptRef = useRef<ExportAttempt | null>(null);
   // Category of the last failed export for this source, so the next attempt
   // is reported as a retry; cleared by a success or a new source video.
   const lastFailureRef = useRef<ExportFailureCategory | null>(null);
+  // Automatic retries in this export session (a failure or a stall restarts
+  // the render on a fresh engine; the last attempt uses lighter settings).
+  const autoRetryRef = useRef(0);
+  const handleExportRef = useRef<(() => void) | null>(null);
+  const retryScheduledRef = useRef(false);
+  /** Bumped whenever a run is replaced, so a late rejection is ignored. */
+  const attemptTokenRef = useRef(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   /** performance.now() when the current video was chosen (first_preview_frame). */
   const fileChosenAtRef = useRef<number | null>(null);
@@ -829,6 +848,8 @@ export function useVideoEditor() {
     }
 
     const abortController = new AbortController();
+    const token = ++attemptTokenRef.current;
+    retryScheduledRef.current = false;
     exportAbortControllerRef.current = abortController;
     exportCancelledRef.current = false;
 
@@ -870,6 +891,7 @@ export function useVideoEditor() {
       trackProgress(0);
       setExportStartedAt(startedAt);
       setStatus("exporting");
+      lastProgressAtRef.current = Date.now();
 
       const exportResult = await exportVideo(
         file,
@@ -906,25 +928,49 @@ export function useVideoEditor() {
         exportDurationMs: Date.now() - startedAt,
       });
       setStatus("done");
+      autoRetryRef.current = 0;
+      retryScheduledRef.current = false;
       attempt.succeeded(sizeBucket(exportResult.size), clipSeconds);
       lastFailureRef.current = null;
     } catch (err) {
       // A cancellation was already reported by cancelExport; a settled
       // attempt ignores further outcomes, so a late rejection adds nothing.
       if (exportCancelledRef.current) return;
+      // A watchdog or a newer attempt replaced this run: ignore its outcome.
+      if (attemptTokenRef.current !== token) return;
       const category = attempt.failed(err);
       if (category) lastFailureRef.current = category;
 
       // Reported above as export_failed; the prefix keeps RUM's automatic
       // console-error collection from reporting it a second time.
       console.error(`${HANDLED_ERROR_PREFIX} export failed:`, err);
-      setError(describeExportError(err));
-      setExportStartedAt(null);
-      setStatus("error");
       // A failed FFmpeg run can leave the engine's virtual filesystem or heap
       // in a bad state (e.g. after running out of memory). Start the retry
       // from a fresh worker; the core files come back from the HTTP cache.
       terminateFFmpeg();
+      setExportStartedAt(null);
+      // Force the render through: restart automatically on a fresh engine
+      // (twice at most), the second time with lighter settings.
+      if (autoRetryRef.current < MAX_AUTO_RETRIES) {
+        autoRetryRef.current += 1;
+        retryScheduledRef.current = true;
+        setError(null);
+        setStatus("error");
+        setExportNotice(
+          autoRetryRef.current === 1
+            ? "Ekspor terhenti. Mencoba ulang otomatis… / Export stopped. Retrying automatically…"
+            : "Mencoba ulang dengan pengaturan lebih ringan… / Retrying with lighter settings…"
+        );
+        if (autoRetryRef.current >= 2) {
+          updateRecipe({ upscaleEnhancement: false, quality: Math.max(recipe.quality, 26) });
+        }
+        window.setTimeout(() => {
+          if (!exportCancelledRef.current) handleExportRef.current?.();
+        }, 1200);
+        return;
+      }
+      setError(describeExportError(err));
+      setStatus("error");
     } finally {
       if (exportAbortControllerRef.current === abortController) {
         exportAbortControllerRef.current = null;
@@ -952,7 +998,45 @@ export function useVideoEditor() {
     recipe,
     result,
     status,
+    updateRecipe,
   ]);
+
+  useEffect(() => {
+    handleExportRef.current = handleExport;
+  }, [handleExport]);
+
+  /**
+   * The render must not hang: when FFmpeg stops reporting progress for
+   * STALL_RESTART_MS, stop the worker and start the export again on a fresh
+   * engine (the last attempt also uses lighter settings).
+   */
+  useEffect(() => {
+    if (status !== "exporting") return;
+    const id = window.setInterval(() => {
+      if (exportCancelledRef.current || retryScheduledRef.current) return;
+      if (autoRetryRef.current >= MAX_AUTO_RETRIES) return;
+      if (Date.now() - lastProgressAtRef.current < STALL_RESTART_MS) return;
+      autoRetryRef.current += 1;
+      retryScheduledRef.current = true;
+      attemptTokenRef.current += 1;
+      terminateFFmpeg();
+      setError(null);
+      setExportStartedAt(null);
+      setStatus("error");
+      setExportNotice(
+        autoRetryRef.current === 1
+          ? "Render berhenti merespons. Memulai ulang otomatis… / Render stopped responding. Restarting automatically…"
+          : "Mencoba ulang dengan pengaturan lebih ringan… / Retrying with lighter settings…"
+      );
+      if (autoRetryRef.current >= 2) {
+        updateRecipe({ upscaleEnhancement: false, quality: Math.max(recipe.quality, 26) });
+      }
+      window.setTimeout(() => {
+        if (!exportCancelledRef.current) handleExportRef.current?.();
+      }, 1200);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [status, updateRecipe, recipe.quality]);
 
   useEffect(() => {
     if (status === "exporting") {

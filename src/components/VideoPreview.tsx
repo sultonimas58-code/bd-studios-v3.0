@@ -4,8 +4,8 @@
 import { useEffect, useRef, useState, useCallback, RefObject } from "react";
 import { EditRecipe, TextOverlay, TimelineTrack, MultiTrackEditorState, OverlayPosition } from "@/lib/types";
 import CropOverlay from "./CropOverlay";
-import type { CropRect } from "@/lib/crop";
-import { outputFrame, SAFE_AREAS } from "@/lib/framing";
+import { clampCrop, isFullFrame, type CropRect } from "@/lib/crop";
+import { outputFrame, sourceRect, SAFE_AREAS } from "@/lib/framing";
 import { cn, formatDuration } from "@/lib/utils";
 import { resolveOutputSize } from "@/lib/ffmpegArgs";
 import { Camera, Columns2, Grid3x3, Frame, SquareDashed, Maximize2, Minimize2, Play, Pause } from "lucide-react";
@@ -30,6 +30,8 @@ interface Props {
   multiTrackVideoRefs?: Record<string, RefObject<HTMLVideoElement | null>>;
   /** While the Crop section is open: the crop box to draw, and where its changes go. */
   cropEditor?: { ratio: number | null; onChange: (crop: CropRect) => void } | null;
+  /** Dragging the picture pans the crop window; the result is exported too. */
+  onCropChange?: (crop: CropRect) => void;
   /** Playback position, for the timeline under the preview. */
   onTimeUpdate?: (time: number) => void;
   /** Ordered clips played back to back without merging (first one is `file`). */
@@ -61,6 +63,7 @@ export default function VideoPreview({
   multiTrackState,
   multiTrackVideoRefs,
   cropEditor = null,
+  onCropChange,
   onTimeUpdate,
   playlist = null,
   clipStarts,
@@ -460,6 +463,25 @@ export default function VideoPreview({
   const outputSize = recipe ? resolveOutputSize(recipe) : null;
   const outputAspectRatio = outputSize ? outputSize.width / outputSize.height : 16 / 9;
   const overlay = showOverlay ? frame : null;
+  // After "OK" in the crop panel the preview shows the cut video itself: the
+  // kept part, scaled to fill the export frame without stretching. Only "fit"
+  // framing (the default) pads the picture; "fill" covers the frame.
+  const appliedCrop =
+    recipe && !cropEditor && recipe.framing !== "fill" && !isFullFrame(recipe.crop)
+      ? recipe.crop
+      : null;
+  const keptBox =
+    appliedCrop && sourceRatio > 0
+      ? sourceRect((sourceRatio * appliedCrop.width) / appliedCrop.height, outputAspectRatio)
+      : null;
+  // Touch-drag on the picture moves the crop window; centre guides snap it.
+  const panRef = useRef<{ x: number; y: number; crop: CropRect; frame: { w: number; h: number } } | null>(null);
+  const [panGuides, setPanGuides] = useState<{ x: boolean; y: boolean }>({ x: false, y: false });
+  const canPan = Boolean(appliedCrop && onCropChange);
+  const endPan = () => {
+    panRef.current = null;
+    setPanGuides({ x: false, y: false });
+  };
   const inset = (value: string) => parseFloat(value) / 100;
   const frameWidth = frame ? containerDimensions.width * (1 - inset(frame.left) - inset(frame.right)) : 0;
   const frameHeight = frame ? containerDimensions.height * (1 - inset(frame.top) - inset(frame.bottom)) : 0;
@@ -638,16 +660,76 @@ export default function VideoPreview({
           </div>
         )}
         {/* The video itself is never transitioned or animated. */}
+        <div
+          className="absolute overflow-hidden"
+          data-testid="video-frame"
+          style={
+            keptBox && appliedCrop
+              ? {
+                  top: `${keptBox.top}%`,
+                  bottom: `${keptBox.bottom}%`,
+                  left: `${keptBox.left}%`,
+                  right: `${keptBox.right}%`,
+                }
+              : { inset: 0 }
+          }
+        >
         <video
           ref={videoRef}
-          controls={!useCustomControls}
-          className={cn("w-full h-full object-contain", isLoading && "invisible")}
+          controls={false}
+          className={cn("object-contain", isLoading && "invisible")}
+          data-testid="preview-video"
           style={{
             scale: recipe?.mirror ? "-1 1" : undefined,
-            objectFit: recipe?.framing === "fill" ? "cover" : "contain",
+            objectFit: appliedCrop ? "fill" : recipe?.framing === "fill" ? "cover" : "contain",
             filter: recipe
               ? `brightness(${1 + (recipe.brightness ?? 0)}) contrast(${recipe.contrast ?? 1}) saturate(${recipe.saturation ?? 1})`
               : undefined,
+            ...(appliedCrop
+              ? {
+                  position: "absolute" as const,
+                  width: `${100 / appliedCrop.width}%`,
+                  height: `${100 / appliedCrop.height}%`,
+                  maxWidth: "none",
+                  left: `${(-appliedCrop.x / appliedCrop.width) * 100}%`,
+                  top: `${(-appliedCrop.y / appliedCrop.height) * 100}%`,
+                }
+              : { width: "100%", height: "100%" }),
+          }}
+          onPointerDown={(event) => {
+            if (!canPan || !appliedCrop || !previewContainerRef.current) return;
+            const frameRect = previewContainerRef.current.getBoundingClientRect();
+            panRef.current = {
+              x: event.clientX,
+              y: event.clientY,
+              crop: appliedCrop,
+              frame: { w: frameRect.width, h: frameRect.height },
+            };
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const drag = panRef.current;
+            if (!drag || !onCropChange) return;
+            const crop = drag.crop;
+            const dx = (event.clientX - drag.x) / Math.max(drag.frame.w, 1) / crop.width;
+            const dy = (event.clientY - drag.y) / Math.max(drag.frame.h, 1) / crop.height;
+            let next = clampCrop({ ...crop, x: crop.x - dx, y: crop.y - dy });
+            const centreX = Math.abs(next.x + next.width / 2 - 0.5) < 0.02;
+            const centreY = Math.abs(next.y + next.height / 2 - 0.5) < 0.02;
+            if (centreX) next = { ...next, x: Math.round((0.5 - next.width / 2) * 10000) / 10000 };
+            if (centreY) next = { ...next, y: Math.round((0.5 - next.height / 2) * 10000) / 10000 };
+            setPanGuides({ x: centreX, y: centreY });
+            onCropChange(next);
+          }}
+          onPointerUp={endPan}
+          onPointerCancel={endPan}
+          onClick={(event) => {
+            // Chrome toggles playback when a <video> is clicked; while the
+            // picture can be dragged that click is part of the gesture.
+            if (canPan) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
           }}
           onLoadedData={(e) => {
             const { videoWidth, videoHeight } = e.currentTarget;
@@ -683,6 +765,14 @@ export default function VideoPreview({
         >
           <track kind="captions" />
         </video>
+        </div>
+
+        {canPan && (
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+            {panGuides.x && <span className="bd-centre-guide is-v" data-testid="centre-guide-v" />}
+            {panGuides.y && <span className="bd-centre-guide is-h" data-testid="centre-guide-h" />}
+          </div>
+        )}
 
         {/* Phase 1 MVP: Multi-track overlay rendering */}
         {multiTrackState && multiTrackVideoRefs && multiTrackState.timelineTracks.length > 1 && (

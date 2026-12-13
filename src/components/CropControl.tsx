@@ -13,6 +13,8 @@ interface Props {
   source: { width: number; height: number } | null;
   onAspectChange: (aspect: CropAspectId) => void;
   onChange: (crop: CropRect | null) => void;
+  /** Confirms the crop: closes the box editor so the preview shows the cut video. */
+  onConfirm?: () => void;
 }
 
 export function aspectRatio(aspect: CropAspectId, outputRatio: number): number | null {
@@ -32,7 +34,7 @@ const FIELDS = [
  * keyboard-friendly way to set it; the box on the preview can be dragged),
  * the resulting size in pixels, and a reset.
  */
-export default function CropControl({ crop, aspect, outputRatio, source, onAspectChange, onChange }: Props) {
+export default function CropControl({ crop, aspect, outputRatio, source, onAspectChange, onChange, onConfirm }: Props) {
   const { text } = useLanguage();
   const rect = crop ?? FULL_FRAME;
   const sourceRatio = source && source.height > 0 ? source.width / source.height : 16 / 9;
@@ -125,6 +127,18 @@ export default function CropControl({ crop, aspect, outputRatio, source, onAspec
       <p className="text-xs text-[var(--muted)]">
         {text("Seret kotak di preview untuk memindahkannya, atau tepinya untuk mengubah ukuran. Crop diterapkan sebelum rotasi dan pengubahan ukuran.", "Drag the box on the preview to move it, or its edges to resize. The crop is applied before rotation and resizing.")}
       </p>
+      {onConfirm && (
+        <button
+          type="button"
+          onClick={() => {
+            trackFeature("crop_tool", "confirm");
+            onConfirm();
+          }}
+          className="btn btn-primary w-full"
+        >
+          {text("OK, terapkan crop", "OK, apply crop")}
+        </button>
+      )}
     </div>
   );
 }
