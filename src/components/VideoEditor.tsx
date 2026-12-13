@@ -1130,13 +1130,13 @@ export default function VideoEditor() {
                       <option value="none">{text("Tidak ada", "None")}</option>
                       <option value="fade-in">{text("Fade in", "Fade in")}</option>
                       <option value="fade-out">{text("Fade out", "Fade out")}</option>
-                      <option value="zoom-in" disabled>{text("Zoom in (belum tersedia untuk ekspor)", "Zoom in (not yet available for export)")}</option>
-                      <option value="zoom-out" disabled>{text("Zoom out (belum tersedia untuk ekspor)", "Zoom out (not yet available for export)")}</option>
-                      <option value="swirl" disabled>{text("Swirl (belum tersedia untuk ekspor)", "Swirl (not yet available for export)")}</option>
-                      <option value="slide-right" disabled>{text("Geser kanan (belum tersedia untuk ekspor)", "Slide right (not yet available for export)")}</option>
+                      <option value="zoom-in">{text("Zoom in", "Zoom in")}</option>
+                      <option value="zoom-out">{text("Zoom out", "Zoom out")}</option>
+                      <option value="swirl">{text("Swirl", "Swirl")}</option>
+                      <option value="slide-right">{text("Geser masuk", "Slide in")}</option>
                     </select>
                   </label>
-                  <p className="mt-2 text-xs text-[var(--muted)]">{text("Fade in/out saat ini diterapkan ke klip video utama. Zoom, swirl, slide, serta animasi teks/overlay belum tersedia untuk ekspor.", "Fade in/out is currently applied to the main video clip. Zoom, swirl, slide, and text/overlay animations are not yet available for export.")}</p>
+                  <p className="mt-2 text-xs text-[var(--muted)]">{text("Semua animasi klip (fade, zoom, swirl, geser) ditampilkan di preview dan ikut diekspor. Animasi diterapkan ke klip video utama.", "Every clip animation (fade, zoom, swirl, slide) plays in the preview and is exported. Animations apply to the main video clip.")}</p>
                 </AccordionSection>
 
                 <AccordionSection

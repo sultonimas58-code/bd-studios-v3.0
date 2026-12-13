@@ -310,7 +310,7 @@ function isValidValue(key: keyof EditRecipe, val: any): boolean {
     case "framing":
       return val === "fit" || val === "fill";
     case "animation":
-      return ["none", "fade-in", "fade-out"].includes(val);
+      return ["none", "fade-in", "fade-out", "zoom-in", "zoom-out", "swirl", "slide-right"].includes(val);
     case "reverse":
     case "mirror":
       return typeof val === "boolean";

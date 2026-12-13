@@ -364,29 +364,53 @@ export default function VideoPreview({
     return () => cancelAnimationFrame(frameId);
   }, [reverse, reversePlaying, speed, trimStart, trimEnd, videoRef]);
 
-  // Drive the supported 0.5-second fade from the exported clip timeline.
-  // Zoom/swirl/slide and per-text/overlay animations are not offered until
-  // their preview and export paths are implemented together.
+  // Preview every clip animation with the same timing the export uses.
   useEffect(() => {
     const video = videoRef.current;
     const animationName = recipe?.animation ?? "none";
-    if (!video || (animationName !== "fade-in" && animationName !== "fade-out") || typeof video.animate !== "function") return;
+    if (!video || animationName === "none" || typeof video.animate !== "function") return;
 
     const start = Math.max(0, trimStart);
     const end = trimEnd ?? (Number.isFinite(video.duration) ? video.duration : 0);
-    const clipDuration = Math.max(0, (end - start) / Math.max(0.25, speed ?? 1));
-    const fadeDuration = Math.max(0.001, Math.min(0.5, animationName === "fade-out" ? clipDuration / 2 : clipDuration));
-    const keyframes: Keyframe[] = animationName === "fade-in"
-      ? [{ opacity: 0 }, { opacity: 1 }]
-      : [{ opacity: 1 }, { opacity: 0 }];
-    const animationDuration = fadeDuration * 1000;
+    const clipDuration = Math.max(0.1, (end - start) / Math.max(0.25, speed ?? 1));
+    let keyframes: Keyframe[];
+    let animationDuration: number;
+    let startsAt = 0;
+    switch (animationName) {
+      case "fade-in":
+        keyframes = [{ opacity: 0 }, { opacity: 1 }];
+        animationDuration = Math.max(0.001, Math.min(0.5, clipDuration)) * 1000;
+        break;
+      case "fade-out":
+        keyframes = [{ opacity: 1 }, { opacity: 0 }];
+        animationDuration = Math.max(0.001, Math.min(0.5, clipDuration / 2)) * 1000;
+        startsAt = Math.max(0, clipDuration * 1000 - animationDuration);
+        break;
+      case "zoom-in":
+        keyframes = [{ transform: "scale(1)" }, { transform: "scale(1.15)" }];
+        animationDuration = clipDuration * 1000;
+        break;
+      case "zoom-out":
+        keyframes = [{ transform: "scale(1.15)" }, { transform: "scale(1)" }];
+        animationDuration = clipDuration * 1000;
+        break;
+      case "swirl":
+        keyframes = [{ transform: "rotate(0deg) scale(1)" }, { transform: "rotate(12deg) scale(1.12)" }];
+        animationDuration = clipDuration * 1000;
+        break;
+      case "slide-right":
+        keyframes = [{ transform: "translateX(-60%)" }, { transform: "translateX(0)" }];
+        animationDuration = Math.max(0.001, Math.min(0.6, clipDuration)) * 1000;
+        break;
+      default:
+        return;
+    }
     const clipAnimation = video.animate(keyframes, { duration: animationDuration, fill: "both", easing: "linear" });
     clipAnimation.pause();
     const syncToPlayhead = () => {
       const sourceElapsed = recipe?.reverse ? end - video.currentTime : video.currentTime - start;
-      const elapsed = Math.max(0, Math.min(clipDuration, sourceElapsed / Math.max(0.25, speed ?? 1)));
-      const fadeStart = animationName === "fade-out" ? Math.max(0, clipDuration - fadeDuration) : 0;
-      clipAnimation.currentTime = (elapsed - fadeStart) * 1000;
+      const elapsed = Math.max(0, Math.min(clipDuration, sourceElapsed / Math.max(0.25, speed ?? 1))) * 1000;
+      clipAnimation.currentTime = elapsed - startsAt;
     };
     let frameId = 0;
     const animateWhilePlaying = () => {
@@ -923,7 +947,7 @@ export default function VideoPreview({
       </div>
 
       {useCustomControls && !isLoading && (
-        <div role="toolbar" aria-label={reverse ? text("Kontrol playback terbalik", "Reverse playback controls") : text("Kontrol preview", "Preview controls")} className="mt-2 flex flex-wrap items-center gap-2">
+        <div role="toolbar" aria-label={reverse ? text("Kontrol playback terbalik", "Reverse playback controls") : text("Kontrol preview", "Preview controls")} className="bd-preview-custom-controls mt-2 flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-secondary btn-sm" onClick={togglePreviewPlayback}>
             {(reverse ? reversePlaying : forwardPlaying) ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
             {reverse

@@ -396,13 +396,20 @@ describe("clip transforms and background composition", () => {
     expect(replacedGraph).not.toContain("[0:a]");
   });
 
-  it("implements fades and rejects unimplemented animation modes explicitly", () => {
+  it("exports every clip animation", () => {
     expect(valuesOf(buildArguments(opts({ recipe: recipe({ animation: "fade-in" }) })), "-vf")[0]).toContain("fade=t=in:st=0:d=0.5");
     expect(valuesOf(buildArguments(opts({ recipe: recipe({ animation: "fade-out" }) })), "-vf")[0]).toContain("fade=t=out:st=5.500000:d=0.500000");
-    expect(UNSUPPORTED_ANIMATIONS).toEqual(["zoom-in", "zoom-out", "swirl", "slide-right"]);
-    for (const animation of UNSUPPORTED_ANIMATIONS) {
-      expect(() => buildArguments(opts({ recipe: recipe({ animation }) }))).toThrow(/not supported by this FFmpeg build/);
-    }
+    expect(UNSUPPORTED_ANIMATIONS).toEqual([]);
+    const zoomIn = valuesOf(buildArguments(opts({ recipe: recipe({ animation: "zoom-in" }) })), "-vf")[0];
+    expect(zoomIn).toContain("zoompan=");
+    expect(zoomIn).toContain("s=1280x720");
+    const zoomOut = valuesOf(buildArguments(opts({ recipe: recipe({ animation: "zoom-out" }) })), "-vf")[0];
+    expect(zoomOut).toContain("max(1.001,zoom-");
+    const swirl = valuesOf(buildArguments(opts({ recipe: recipe({ animation: "swirl" }) })), "-vf")[0];
+    expect(swirl).toContain("rotate=a=");
+    const slide = valuesOf(buildArguments(opts({ recipe: recipe({ animation: "slide-right" }) })), "-vf")[0];
+    expect(slide).toContain("pad=2*iw:ih");
+    expect(slide).toContain("crop=w=iw/2");
   });
 });
 

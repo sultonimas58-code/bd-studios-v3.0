@@ -49,7 +49,7 @@ export function migrateRecipe(recipe: Partial<EditRecipe>): EditRecipe {
     ...recipe,
     reverse: typeof recipe.reverse === "boolean" ? recipe.reverse : DEFAULT_RECIPE.reverse,
     mirror: typeof recipe.mirror === "boolean" ? recipe.mirror : DEFAULT_RECIPE.mirror,
-    animation: ["none", "fade-in", "fade-out"].includes(recipe.animation as string)
+    animation: ["none", "fade-in", "fade-out", "zoom-in", "zoom-out", "swirl", "slide-right"].includes(recipe.animation as string)
       ? recipe.animation!
       : DEFAULT_RECIPE.animation,
     backgroundColor: normalizeBackgroundColor(recipe.backgroundColor),

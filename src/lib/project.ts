@@ -179,9 +179,9 @@ function parseRecipe(raw: unknown): EditState["recipe"] {
     rotate: oneOf(raw, "rotate", [0, 90, 180, 270] as const),
     reverse: raw.reverse === undefined ? DEFAULT_RECIPE.reverse : bool(raw, "reverse"),
     mirror: raw.mirror === undefined ? DEFAULT_RECIPE.mirror : bool(raw, "mirror"),
-    animation: raw.animation === undefined || !["none", "fade-in", "fade-out"].includes(raw.animation as string)
+    animation: raw.animation === undefined || !["none", "fade-in", "fade-out", "zoom-in", "zoom-out", "swirl", "slide-right"].includes(raw.animation as string)
       ? DEFAULT_RECIPE.animation
-      : oneOf(raw, "animation", ["none", "fade-in", "fade-out"] as const),
+      : oneOf(raw, "animation", ["none", "fade-in", "fade-out", "zoom-in", "zoom-out", "swirl", "slide-right"] as const),
     backgroundColor: raw.backgroundColor === undefined
       ? DEFAULT_RECIPE.backgroundColor
       : typeof raw.backgroundColor === "string"
