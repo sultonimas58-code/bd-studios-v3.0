@@ -146,8 +146,17 @@ export function buildBrandWatermarkFilter(
   return filters.length > 0 ? filters.join(",") : null;
 }
 
-const SUPPORTED_ANIMATIONS = new Set(["none", "fade-in", "fade-out"]);
-export const UNSUPPORTED_ANIMATIONS = ["zoom-in", "zoom-out", "swirl", "slide-right"] as const;
+const SUPPORTED_ANIMATIONS = new Set([
+  "none",
+  "fade-in",
+  "fade-out",
+  "zoom-in",
+  "zoom-out",
+  "swirl",
+  "slide-right",
+]);
+/** Kept for API compatibility: every animation now has an export path. */
+export const UNSUPPORTED_ANIMATIONS: readonly string[] = [];
 
 function checkedBackgroundColor(value: string): string {
   const color = normalizeBackgroundColor(value);
@@ -166,13 +175,38 @@ function animationFilters(recipe: EditRecipe, videoDuration: number, transparent
   if (animation === "none") return [];
   const duration = expectedOutputSeconds(recipe, videoDuration);
   if (animation === "fade-out" && duration === null) throw new Error("Fade-out requires a known clip duration.");
-  const fadeDuration = Math.max(0.001, Math.min(0.5, (duration ?? 0.5) / 2));
+  const clipDuration = Math.max(0.5, duration ?? 0.5);
+  const fadeDuration = Math.max(0.001, Math.min(0.5, clipDuration / 2));
   const destination = transparentFit ? "alpha=1" : `c=${checkedBackgroundColor(recipe.backgroundColor)}`;
   if (animation === "fade-in") {
-    const startFade = Math.max(0.001, Math.min(0.5, duration ?? 0.5));
+    const startFade = Math.max(0.001, Math.min(0.5, clipDuration));
     return [`fade=t=in:st=0:d=${Number(startFade.toFixed(6))}:${destination}`];
   }
-  return [`fade=t=out:st=${Math.max(0, duration! - fadeDuration).toFixed(6)}:d=${fadeDuration.toFixed(6)}:${destination}`];
+  if (animation === "fade-out") {
+    return [`fade=t=out:st=${Math.max(0, clipDuration - fadeDuration).toFixed(6)}:d=${fadeDuration.toFixed(6)}:${destination}`];
+  }
+  if (animation === "zoom-in" || animation === "zoom-out") {
+    // Ken Burns zoom on the finished frame: 1 → 1.15 (in) or 1.15 → 1 (out).
+    const step = Math.max(0.0005, 0.15 / (clipDuration * 30));
+    const zoomExpression =
+      animation === "zoom-in"
+        ? `min(zoom+${step.toFixed(6)},1.15)`
+        : `if(lte(zoom,1.0),1.15,max(1.001,zoom-${step.toFixed(6)}))`;
+    return [
+      `zoompan=z='${zoomExpression}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=WIDTHxHEIGHT:fps=30`,
+    ];
+  }
+  if (animation === "swirl") {
+    const fill = transparentFit ? "black@0" : checkedBackgroundColor(recipe.backgroundColor);
+    return [`rotate=a='0.22*sin(2*PI*t/${clipDuration.toFixed(3)})':ow=iw:oh=ih:fillcolor=${fill}`];
+  }
+  // Slide right: a twice-wide canvas is cropped from left to right, so the
+  // picture slides in from the left over the first 0.6 s.
+  const fill = transparentFit ? "black@0" : checkedBackgroundColor(recipe.backgroundColor);
+  return [
+    `pad=2*iw:ih:0:0:color=${fill}`,
+    `crop=w=iw/2:h=ih:x='(1-min(t/0.6,1))*iw/2':y=0`,
+  ];
 }
 
 function buildVideoDecorations(recipe: EditRecipe, targetW: number, targetH: number): string[] {
@@ -271,7 +305,11 @@ export function buildVideoFilter(
 
   // Animate only the primary clip layer. Text, watermark and user image
   // overlays are composed afterward and therefore remain independently visible.
-  filters.push(...animationFilters(recipe, options.videoDuration ?? 0, Boolean(options.transparentFit)));
+  filters.push(
+    ...animationFilters(recipe, options.videoDuration ?? 0, Boolean(options.transparentFit)).map((filter) =>
+      filter.replace("WIDTH", String(targetW)).replace("HEIGHT", String(targetH))
+    )
+  );
 
   // Drawtext and watermark retain output-frame coordinates after clip filters.
   if (options.includeDecorations !== false) {

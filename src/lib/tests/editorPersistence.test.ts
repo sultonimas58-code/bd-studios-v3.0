@@ -41,9 +41,9 @@ describe("editorPersistence", () => {
     });
   });
 
-  it("resets an animation mode without an export path while preserving the rest of the recipe", () => {
+  it("keeps a saved swirl animation (every mode has an export path) and the rest of the recipe", () => {
     localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify({ ...DEFAULT_RECIPE, animation: "swirl", quality: 24 }));
-    expect(loadPersistedRecipe(localStorage, DEFAULT_RECIPE)).toMatchObject({ animation: "none", quality: 24 });
+    expect(loadPersistedRecipe(localStorage, DEFAULT_RECIPE)).toMatchObject({ animation: "swirl", quality: 24 });
   });
 
   it("normalizes unsupported background colors when loading a saved recipe", () => {

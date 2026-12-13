@@ -89,13 +89,13 @@ describe("project documents", () => {
     expect(JSON.parse(json)).not.toHaveProperty("edit.recipe.soundOnCompletion");
   });
 
-  it("normalizes an old unsupported animation to none while retaining other edits", () => {
+  it("keeps a zoom animation from a project document while retaining other edits", () => {
     const parsed = parseProject(sampleJson((doc) => {
       doc.edit.recipe.animation = "zoom-in";
       doc.edit.recipe.brightness = 0.4;
     }));
     expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.project.edit.recipe).toMatchObject({ animation: "none", brightness: 0.4 });
+    if (parsed.ok) expect(parsed.project.edit.recipe).toMatchObject({ animation: "zoom-in", brightness: 0.4 });
   });
 
   it("normalizes a project background color the FFmpeg export cannot represent", () => {
