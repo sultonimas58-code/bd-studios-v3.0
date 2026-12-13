@@ -36,9 +36,12 @@ export const metadata: Metadata = {
   },
   other: { "reframe-build": process.env.NEXT_PUBLIC_RELEASE ?? "dev" },
   icons: {
-    icon: [{ url: "/icons/bd-cut3-192.png", type: "image/png" }],
-    shortcut: "/icons/bd-cut3-192.png",
-    apple: "/icons/bd-cut3-512.png",
+    icon: [
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/bd-studios-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/icons/favicon-32.png",
+    apple: "/icons/apple-touch-icon.png",
   },
   manifest: "/manifest.webmanifest",
 };
