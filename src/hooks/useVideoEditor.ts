@@ -906,6 +906,15 @@ export function useVideoEditor() {
               `AI clarity was skipped on this device (${reason}). The video is exported without AI.`
             )
           );
+        },
+        (message) => {
+          // The worker dropped stabilization/noise reduction to finish the export.
+          setExportNotice(
+            text(
+              "Stabilisasi atau pengurangan noise tidak bisa dijalankan pada video ini, jadi video diekspor tanpanya.",
+              message
+            )
+          );
         }
       );
       if (exportCancelledRef.current) return;

@@ -127,7 +127,17 @@ type ErrorPayload = { type: "error"; id?: string; message: string };
 
 type CancelledPayload = { type: "cancelled"; id?: string };
 
-type WorkerResponse = ProgressPayload | ReadyPayload | HeartbeatPayload | ResultPayload | ErrorPayload | CancelledPayload;
+/** Something the user should know about a finished export (a dropped filter). */
+type NoticePayload = { type: "notice"; id: string; message: string };
+
+type WorkerResponse =
+  | ProgressPayload
+  | ReadyPayload
+  | HeartbeatPayload
+  | ResultPayload
+  | ErrorPayload
+  | CancelledPayload
+  | NoticePayload;
 
 let ffmpeg: FFmpeg | null = null;
 let ffmpegLoaded = false;
@@ -474,9 +484,14 @@ async function runExport(request: ExportRequest): Promise<ResultPayload> {
       };
     }
 
-    const argsFor = (format: "mp4" | "webm" | "mkv", output: string, hasOriginalAudio: boolean) =>
+    const argsFor = (
+      format: "mp4" | "webm" | "mkv",
+      output: string,
+      hasOriginalAudio: boolean,
+      effective: EditRecipe = recipe
+    ) =>
       buildArguments({
-        recipe,
+        recipe: effective,
         format,
         inputName,
         outputName: output,
@@ -491,11 +506,40 @@ async function runExport(request: ExportRequest): Promise<ResultPayload> {
         threads,
       });
 
-    let exitCode = await ffmpeg.exec(argsFor(recipe.format, outputName, true), undefined, { signal });
+    // Each step drops one thing the input might not support, in the order
+    // that loses the least: the source's audio first (often absent), then the
+    // optional filters, then both. An export that can finish should finish.
+    const plain: EditRecipe = { ...recipe, stabilization: false, denoise: false };
+    const hasOptionalFilters = recipe.stabilization || recipe.denoise;
+    const attempts: { effective: EditRecipe; hasOriginalAudio: boolean; droppedFilters: boolean }[] = [
+      { effective: recipe, hasOriginalAudio: true, droppedFilters: false },
+    ];
+    if (missingAudioDetected) {
+      attempts.push({ effective: recipe, hasOriginalAudio: false, droppedFilters: false });
+    }
+    if (hasOptionalFilters) {
+      attempts.push({ effective: plain, hasOriginalAudio: true, droppedFilters: true });
+      if (!missingAudioDetected) {
+        attempts.push({ effective: plain, hasOriginalAudio: false, droppedFilters: true });
+      }
+    }
 
-    if (exitCode !== 0 && missingAudioDetected) {
-      // Retry without the original audio track (the source has none).
-      exitCode = await ffmpeg.exec(argsFor(recipe.format, outputName, false), undefined, { signal });
+    let exitCode = 1;
+    for (const attempt of attempts) {
+      if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError");
+      if (attempt.droppedFilters) {
+        postMessage({
+          type: "notice",
+          id: sessionId,
+          message: "Stabilization or noise reduction could not run on this video, so it was exported without them.",
+        });
+      }
+      exitCode = await ffmpeg.exec(
+        argsFor(recipe.format, outputName, attempt.hasOriginalAudio, attempt.effective),
+        undefined,
+        { signal }
+      );
+      if (exitCode === 0) break;
     }
 
     if (exitCode !== 0) {

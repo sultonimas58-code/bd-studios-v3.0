@@ -132,6 +132,7 @@ type WorkerResultResponse = {
 };
 type WorkerErrorResponse = { type: "error"; id?: string; message: string };
 type WorkerCancelledResponse = { type: "cancelled"; id?: string };
+type WorkerNoticeResponse = { type: "notice"; id: string; message: string };
 
 type WorkerFramesResponse =
   | { type: "frame"; id: string; index: number; time: number; blob: Blob }
@@ -146,6 +147,7 @@ type WorkerResponse =
   | WorkerResultResponse
   | WorkerErrorResponse
   | WorkerCancelledResponse
+  | WorkerNoticeResponse
   | WorkerFramesResponse;
 
 /** A timeline frame from FFmpeg: a small JPEG for `time` seconds. */
@@ -181,6 +183,8 @@ let pendingProgress: ((percent: number) => void) | null = null;
  * encoded output time when the worker reports it.
  */
 let pendingActivity: ((outputSeconds?: number) => void) | null = null;
+/** Told when the worker had to drop an optional filter to finish the export. */
+let pendingNotice: ((message: string) => void) | null = null;
 /** The core the current worker loaded, once it is ready. */
 let engineMode: EngineMode | null = null;
 /**
@@ -281,6 +285,11 @@ function handleWorkerMessage(event: MessageEvent<WorkerResponse>) {
 
   if (data.type === "heartbeat") {
     pendingActivity?.();
+    return;
+  }
+
+  if (data.type === "notice") {
+    pendingNotice?.(data.message);
     return;
   }
 
@@ -418,6 +427,27 @@ function cancelPendingExport(reason?: unknown) {
  * and `onEngineFallback` is told why before the retry starts.
  */
 export async function exportVideo(
+  file: File,
+  recipe: EditRecipe,
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal,
+  musicOptions?: BackgroundMusicOptions,
+  overlayOptions?: ImageOverlayOptions,
+  knownDuration?: number,
+  onEngineFallback?: (reason: StallReason) => void,
+  backgroundImageFile?: File | null,
+  onAIFallback?: (reason: string) => void,
+  onNotice?: (message: string) => void
+): Promise<ExportResult> {
+  pendingNotice = onNotice ?? null;
+  try {
+    return await exportWithAI(file, recipe, onProgress, signal, musicOptions, overlayOptions, knownDuration, onEngineFallback, backgroundImageFile, onAIFallback);
+  } finally {
+    pendingNotice = null;
+  }
+}
+
+async function exportWithAI(
   file: File,
   recipe: EditRecipe,
   onProgress: (percent: number) => void,

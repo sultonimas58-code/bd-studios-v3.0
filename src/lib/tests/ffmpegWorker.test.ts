@@ -537,3 +537,43 @@ describe("ffmpeg.worker", () => {
     expect(written.some((name) => name.includes("/") || name.includes(".."))).toBe(false);
   });
 });
+
+describe("optional filters", () => {
+  it("retries without stabilization and noise reduction when the first run fails", async () => {
+    await startWorker({ isolated: false });
+    send({ type: "load" });
+    await waitFor("ready");
+
+    let calls = 0;
+    h.FakeFFmpeg.execImpl = async (args) => {
+      calls += 1;
+      if (calls === 1) return 1;
+      h.FakeFFmpeg.instances.at(-1)!.files.set(args.at(-1)!, new Uint8Array([1, 2, 3]));
+      return 0;
+    };
+
+    send(exportRequest({ stabilization: true, denoise: true }));
+    await waitFor("result");
+
+    const runs = ffmpeg().execCalls;
+    expect(runs).toHaveLength(2);
+    expect(runs[0]!.join(" ")).toContain("deshake");
+    expect(runs[0]!.join(" ")).toContain("hqdn3d");
+    expect(runs[1]!.join(" ")).not.toContain("deshake");
+    expect(runs[1]!.join(" ")).not.toContain("hqdn3d");
+    expect(posted.some((m) => m.type === "notice")).toBe(true);
+    expect(posted.at(-1)).toMatchObject({ type: "result" });
+  });
+
+  it("keeps the filters when the first run succeeds", async () => {
+    await startWorker({ isolated: false });
+    send({ type: "load" });
+    await waitFor("ready");
+
+    send(exportRequest({ stabilization: true, denoise: true }));
+    await waitFor("result");
+
+    expect(ffmpeg().execCalls).toHaveLength(1);
+    expect(posted.some((m) => m.type === "notice")).toBe(false);
+  });
+});
