@@ -1199,12 +1199,17 @@ html[data-native-android="true"] [id] {
 .bd-back-link { display: inline-flex; min-height: 42px; align-items: center; gap: 10px; border-radius: 12px; padding: 8px 11px; color: var(--text-secondary); font-size: 15px; font-weight: 700; text-decoration: none; }
 .bd-back-link:hover { background: var(--surface-2); color: var(--text); }
 .bd-settings-card { width: min(100%, 760px); overflow: hidden; margin: 20px auto 0; border: 1px solid var(--border); border-radius: 25px; background: var(--surface); box-shadow: var(--shadow-overlay); }
-.bd-settings-hero { padding: clamp(24px, 5vw, 42px); background: #0a0a0a; color: #fff; }
-.bd-settings-hero p { margin: 0; color: rgba(255,255,255,.77); font-size: 11px; font-weight: 800; letter-spacing: .2em; }
-.bd-settings-hero h1 { margin: 11px 0 5px; color: #fff; font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 850; letter-spacing: -.045em; line-height: 1.04; }
-/* Global heading colours follow the theme; keep the hero readable on its gradient. */
-.bd-settings-hero h2, .bd-settings-hero h3, .bd-settings-hero strong { color: #fff; }
-.bd-settings-hero span { color: rgba(255,255,255,.85); font-size: 15px; font-weight: 600; }
+/* Settings header follows the theme: white with black text in light mode,
+   black with white text in dark mode. */
+.bd-settings-hero { padding: clamp(24px, 5vw, 42px); background: #fff; color: #0a0a0a; border-bottom: 1px solid var(--border); }
+.bd-settings-hero p { margin: 0; color: #3f3f46; font-size: 11px; font-weight: 800; letter-spacing: .2em; }
+.bd-settings-hero h1 { margin: 11px 0 5px; color: #0a0a0a; font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 850; letter-spacing: -.045em; line-height: 1.04; }
+.bd-settings-hero h2, .bd-settings-hero h3, .bd-settings-hero strong { color: #0a0a0a; }
+.bd-settings-hero span { color: #27272a; font-size: 15px; font-weight: 600; }
+.dark .bd-settings-hero { background: #0a0a0a; color: #fff; border-bottom-color: #27272a; }
+.dark .bd-settings-hero p { color: rgba(255,255,255,.77); }
+.dark .bd-settings-hero h1, .dark .bd-settings-hero h2, .dark .bd-settings-hero h3, .dark .bd-settings-hero strong { color: #fff; }
+.dark .bd-settings-hero span { color: rgba(255,255,255,.85); }
 .bd-settings-option { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: 22px clamp(18px, 4vw, 32px); border-bottom: 1px solid var(--border); }
 .bd-settings-label { display: flex; min-width: 200px; align-items: center; gap: 13px; }
 .bd-settings-label > svg { flex: 0 0 auto; color: var(--accent-text); }
@@ -1497,8 +1502,8 @@ html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a474
     min-height: 0;
     flex: 1;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem calc(5.4rem + env(safe-area-inset-bottom));
+    gap: 0.35rem;
+    padding: 0.4rem 0.6rem calc(0.35rem + env(safe-area-inset-bottom));
   }
   .bd-editor-screen:has(.bd-stage) > [data-mobile-home] > header {
     flex: none;
@@ -1509,21 +1514,21 @@ html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a474
     min-height: 0;
     flex: 1;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.35rem;
   }
   .bd-editor-screen:has(.bd-stage) > [data-mobile-home] > .grid > div:first-child {
     display: flex;
     min-height: 0;
     flex: 1;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.35rem;
   }
   .bd-editor-screen section[aria-labelledby="video-heading"] {
     display: flex;
     min-height: 0;
     flex: 1;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.25rem;
   }
   .bd-editor-screen:has(.bd-stage) section[aria-labelledby="upload-requirements-title"] {
     display: none;
@@ -1534,39 +1539,140 @@ html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a474
     flex: 1;
     align-items: center;
     justify-content: center;
+    container-type: size;
   }
+  /* Fit the chosen ratio inside the stage: portrait fills the height,
+     landscape fills the width, never stretched. */
   .bd-frame-fill {
-    width: auto;
+    width: min(100%, calc(100cqh * var(--frame-ar, 1)));
+    height: min(100%, calc(100cqw / var(--frame-ar, 1)));
     flex: none;
-    height: 100% !important;
-    max-width: 100% !important;
-    max-height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
   }
-  .bd-timeline {
-    flex: none;
-  }
-  /* The floating preview tools take the room the picture needs on a phone. */
   .bd-editor-screen:has(.bd-stage) .bd-stage > div.mt-3 {
     display: none;
   }
+
+  /* Undo · redo · play · fullscreen, right under the picture. */
+  .bd-preview-controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+    padding: 0.1rem 0.25rem;
+  }
+  .bd-ctrl {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: var(--text-secondary);
+  }
+  .bd-ctrl:disabled {
+    opacity: 0.35;
+  }
+  .bd-ctrl-play {
+    width: 56px;
+    height: 56px;
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  /* Menu icons in the flow, above the timeline (YouCut order). */
   .bd-editor-dock {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 40;
-    border-right: 0;
-    border-bottom: 0;
-    border-left: 0;
-    border-radius: 14px 14px 0 0;
-    padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
-    box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.12);
+    position: static;
+    flex: none;
+    margin: 0;
+    border-radius: 14px;
+    padding: 0.3rem 0.35rem;
+    box-shadow: none;
+  }
+  .bd-editor-tool-list {
+    gap: 0.15rem;
   }
   .bd-editor-tool {
-    min-width: 3.9rem;
-    min-height: 3.2rem;
-    font-size: 0.6rem;
+    min-width: 3.85rem;
+    min-height: 3.1rem;
+    font-size: 0.62rem;
+    padding: 0.25rem;
   }
+  .bd-editor-dock-hint {
+    display: none;
+  }
+
+  /* Compact timeline: one filmstrip, current/total time, + and audio toggle. */
+  .bd-timeline {
+    flex: none;
+    gap: 0.3rem;
+    margin: 0;
+  }
+  .bd-timeline-head {
+    order: 2;
+    justify-content: flex-end;
+    min-height: 1.1rem;
+  }
+  .bd-timeline-head .bd-timeline-title {
+    display: none;
+  }
+  .bd-timeline-head .bd-timeline-add {
+    display: none;
+  }
+  .bd-timeline-head .bd-timeline-time {
+    margin-right: 0.15rem;
+    font-size: 0.7rem;
+  }
+  .bd-timeline-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .bd-timeline-tracks {
+    grid-template-rows: 46px;
+    gap: 0;
+  }
+  .bd-timeline-labels,
+  .bd-track-free {
+    display: none;
+  }
+  .bd-track-video {
+    height: 46px;
+  }
+  .bd-clipbar {
+    order: 3;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+  }
+  .bd-timeline-add {
+    min-height: 38px;
+    padding: 0 0.6rem;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+  .bd-clipbar-note {
+    display: none;
+  }
+  .bd-audio-toggle {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 999px;
+  }
+  .bd-audio-toggle.is-muted {
+    color: var(--error);
+  }
+  .bd-keyboard-panel {
+    display: none;
+  }
+  /* Tailwind space-y margins would shrink the picture; flex gaps handle spacing. */
+  .bd-editor-screen:has(.bd-stage) .grid > div > *,
+  .bd-editor-screen:has(.bd-stage) section[aria-labelledby="video-heading"] > * {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
   .bd-tools-panel {
     position: fixed;
     right: 0;
@@ -1605,5 +1711,23 @@ html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a474
     height: 4px;
     border-radius: 999px;
     background: var(--border);
+  }
+}
+
+/* Desktop keeps a comfortably sized preview while honouring the chosen ratio. */
+@media (min-width: 1024px) {
+  .bd-stage {
+    display: flex;
+    height: min(72dvh, 640px);
+    align-items: center;
+    justify-content: center;
+    container-type: size;
+  }
+  .bd-frame-fill {
+    width: min(100%, calc(100cqh * var(--frame-ar, 1)));
+    height: min(100%, calc(100cqw / var(--frame-ar, 1)));
+    flex: none;
+    max-width: none !important;
+    max-height: none !important;
   }
 }

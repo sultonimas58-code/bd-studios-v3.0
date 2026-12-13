@@ -11,6 +11,8 @@ import {
   Scissors,
   Trash2,
   Type,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { cn, formatDuration } from "@/lib/utils";
 import type { TextOverlay } from "@/lib/types";
@@ -52,6 +54,9 @@ interface Props {
   clipStarts?: number[];
   /** Filmstrip generation is heavy on device: keep it off until the clip is ready. */
   enabled?: boolean;
+  /** Clip audio on/off, toggled from the timeline bar. */
+  keepAudio?: boolean;
+  onToggleAudio?: () => void;
 }
 
 const FRAME_COUNT = 8;
@@ -159,6 +164,8 @@ export default function EditorTimeline({
   totalDuration,
   clipStarts,
   enabled = true,
+  keepAudio = true,
+  onToggleAudio,
 }: Props) {
   const { text } = useLanguage();
   const trackRef = useRef<HTMLDivElement>(null);
@@ -494,13 +501,25 @@ export default function EditorTimeline({
       </div>
 
       <div className="bd-clipbar">
+        {onToggleAudio && (
+          <button
+            type="button"
+            className={cn("bd-clipbar-btn bd-audio-toggle", !keepAudio && "is-muted")}
+            aria-pressed={!keepAudio}
+            onClick={onToggleAudio}
+            aria-label={keepAudio ? text("Bisukan audio klip", "Mute clip audio") : text("Bunyikan audio klip", "Unmute clip audio")}
+            title={keepAudio ? text("Bisukan audio klip", "Mute clip audio") : text("Bunyikan audio klip", "Unmute clip audio")}
+          >
+            {keepAudio ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
+          </button>
+        )}
         <button type="button" className="bd-timeline-add" onClick={() => clipInputRef.current?.click()}>
           <Plus size={13} aria-hidden="true" /> {text("Tambah klip", "Add clip")}
         </button>
         <input
           ref={clipInputRef}
           type="file"
-          accept="video/*"
+          accept="video/*,image/*"
           multiple
           className="hidden"
           onChange={(event) => {

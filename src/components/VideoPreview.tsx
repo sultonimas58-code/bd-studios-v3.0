@@ -41,6 +41,11 @@ interface Props {
   seekRequest?: { index: number; time: number; nonce: number } | null;
   /** Fill the available stage height (one-screen editor layout) instead of a fixed max height. */
   fillHeight?: boolean;
+  /** Controlled fullscreen, so the editor's own control row can toggle it. */
+  fullscreen?: boolean;
+  onFullscreenChange?: (open: boolean) => void;
+  /** Reports playback, for the editor's play/pause button. */
+  onPlayingChange?: (playing: boolean) => void;
 }
 
 export default function VideoPreview({
@@ -62,6 +67,9 @@ export default function VideoPreview({
   onClipChange,
   seekRequest = null,
   fillHeight = false,
+  fullscreen: fullscreenProp,
+  onFullscreenChange,
+  onPlayingChange,
 }: Props) {
   const { text } = useLanguage();
   const lastId = useRef(0);
@@ -81,7 +89,15 @@ export default function VideoPreview({
   const [showGridOverlay, setShowGridOverlay] = useState(false);
   // Preview-only: never part of the edit, so it can't reach the export.
   const [showSafeArea, setShowSafeArea] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [internalFullscreen, setInternalFullscreen] = useState(false);
+  const isFullscreen = fullscreenProp ?? internalFullscreen;
+  const setFullscreen = useCallback(
+    (open: boolean) => {
+      if (onFullscreenChange) onFullscreenChange(open);
+      else setInternalFullscreen(open);
+    },
+    [onFullscreenChange]
+  );
   const [sourceRatio, setSourceRatio] = useState(16 / 9);
   const [containerDimensions, setContainerDimensions] = useState({
     width: 0,
@@ -112,16 +128,16 @@ export default function VideoPreview({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsFullscreen(false);
+      if (event.key === "Escape") setFullscreen(false);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [isFullscreen]);
+  }, [isFullscreen, setFullscreen]);
 
-  const toggleFullscreen = useCallback(() => setIsFullscreen((open) => !open), []);
+  const toggleFullscreen = useCallback(() => setFullscreen(!isFullscreen), [setFullscreen, isFullscreen]);
   
   // Phase 1 MVP: Multi-track URL management
   const multiTrackUrlRefs = useRef<Record<string, string | null>>({});
@@ -592,6 +608,7 @@ export default function VideoPreview({
           : text("Pratinjau video (tekan Spasi untuk putar/jeda)", "Video preview (press Space to play/pause)")}
         style={{
           aspectRatio: outputSize ? `${outputSize.width} / ${outputSize.height}` : undefined,
+          "--frame-ar": outputAspectRatio,
           // Phones keep the preview shorter so a swipe can start outside it.
           maxHeight: "var(--preview-max-height, 72dvh)",
           maxWidth: outputSize ? `min(100%, calc(72dvh * ${outputAspectRatio}))` : undefined,
@@ -599,12 +616,12 @@ export default function VideoPreview({
           backgroundImage: backgroundImageUrl && recipe?.framing === "fit" ? `url("${backgroundImageUrl}")` : undefined,
           backgroundPosition: "center",
           backgroundSize: "cover",
-        }}
+        } as React.CSSProperties}
       >
         {isFullscreen && (
           <button
             type="button"
-            onClick={() => setIsFullscreen(false)}
+            onClick={() => setFullscreen(false)}
             className="bd-preview-exit btn btn-primary btn-sm"
             aria-label={text("Keluar layar penuh", "Exit fullscreen")}
           >
@@ -649,10 +666,18 @@ export default function VideoPreview({
               const next = activeIndex + 1;
               setActiveIndex(next);
               onClipChange?.(next);
+            } else {
+              onPlayingChange?.(false);
             }
           }}
-          onPlay={() => setForwardPlaying(true)}
-          onPause={() => setForwardPlaying(false)}
+          onPlay={() => {
+            setForwardPlaying(true);
+            onPlayingChange?.(true);
+          }}
+          onPause={() => {
+            setForwardPlaying(false);
+            onPlayingChange?.(false);
+          }}
           playsInline
           muted={!recipe?.keepAudio || reverse}
         >

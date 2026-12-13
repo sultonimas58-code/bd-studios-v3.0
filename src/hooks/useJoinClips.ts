@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { joinClips } from "@/lib/ffmpeg";
 import { isVideoFile } from "@/lib/batchExport";
+import { IMAGE_CLIP_DURATION, imageToVideoFile, isImageFile } from "@/lib/imageToVideo";
 import { joinedFileName, joinProblem, MAX_JOIN_CLIPS, moveClip } from "@/lib/joinClips";
 import { trackFeature } from "@/lib/featureTelemetry";
 import { describeExportError, extractMetadata } from "@/hooks/useVideoEditor";
@@ -81,34 +82,41 @@ export function useJoinClips(source: File | null, sourceMeta: SourceMeta | null,
 
   const add = useCallback(
     (files: File[]) => {
-      const videos = files.filter(isVideoFile);
+      // Videos play as they are; images become a 5-second clip, exactly like
+      // the editor's main upload, so the preview can play every clip at once.
+      const media = files.filter((file) => isVideoFile(file) || isImageFile(file));
       const room = Math.max(0, MAX_JOIN_CLIPS - clips.length);
-      const added = videos.slice(0, room).map<JoinClip>((file) => ({
+      const added = media.slice(0, room).map<JoinClip>((file) => ({
         id: newId(),
         file,
         width: 0,
         height: 0,
-        duration: 0,
+        duration: isImageFile(file) ? IMAGE_CLIP_DURATION : 0,
         status: "reading",
       }));
-      if (added.length === 0 && videos.length === 0) {
-        setNotice({ tone: "error", text: "Those files aren't videos." });
+      if (added.length === 0 && media.length === 0) {
+        setNotice({ tone: "error", text: "Those files aren't videos or images." });
         return;
       }
       setClips((prev) => [...prev, ...added]);
-      const skipped = files.length - videos.length;
-      const dropped = videos.length - added.length;
+      const skipped = files.length - media.length;
+      const dropped = media.length - added.length;
       setNotice(
         dropped > 0
           ? { tone: "error", text: `A join holds up to ${MAX_JOIN_CLIPS} clips, so ${dropped} ${dropped === 1 ? "wasn't" : "weren't"} added.` }
           : skipped > 0
-            ? { tone: "error", text: `${skipped} file${skipped === 1 ? " isn't a video and was" : "s aren't videos and were"} skipped.` }
+            ? { tone: "error", text: `${skipped} file${skipped === 1 ? " isn't a video or image and was" : "s aren't videos or images and were"} skipped.` }
             : null
       );
       if (added.length > 0) trackFeature("join_clips", "add");
       for (const clip of added) {
-        extractMetadata(clip.file)
-          .then(({ width, height, duration }) => patch(clip.id, { width, height, duration, status: "ready" }))
+        const prepared = isImageFile(clip.file) ? imageToVideoFile(clip.file) : Promise.resolve(clip.file);
+        prepared
+          .then((preparedFile) =>
+            extractMetadata(preparedFile).then(({ width, height, duration }) =>
+              patch(clip.id, { file: preparedFile, width, height, duration, status: "ready" })
+            )
+          )
           .catch(() => patch(clip.id, { status: "error" }));
       }
     },
