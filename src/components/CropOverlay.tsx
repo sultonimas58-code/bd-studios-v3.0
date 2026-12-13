@@ -11,6 +11,8 @@ interface Props {
   /** Aspect (width / height, pixels) to keep while resizing; null is free-form. */
   ratio: number | null;
   sourceRatio: number;
+  /** Width / height of the preview frame, so the box matches the letterboxed picture. */
+  frameRatio?: number;
   onChange: (crop: CropRect) => void;
 }
 
@@ -32,12 +34,12 @@ const pct = (n: number) => `${n * 100}%`;
  * corner to resize. Arrow keys move it by 1% (Shift: 5%) when focused. The
  * box sits over the source picture, which the viewer letterboxes.
  */
-export default function CropOverlay({ crop, ratio, sourceRatio, onChange }: Props) {
+export default function CropOverlay({ crop, ratio, sourceRatio, frameRatio = 16 / 9, onChange }: Props) {
   const { text } = useLanguage();
   const area = useRef<HTMLDivElement>(null);
   const drag = useRef<{ handle: CropHandle; x: number; y: number; start: CropRect; moved: boolean } | null>(null);
   const rect = crop ?? FULL_FRAME;
-  const inset = sourceRect(sourceRatio);
+  const inset = sourceRect(sourceRatio, frameRatio);
 
   // One handler for the box and its handles: a handle's data-handle says
   // which edge or corner it is; anywhere else in the box moves it.

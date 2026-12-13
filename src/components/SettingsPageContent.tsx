@@ -26,7 +26,7 @@ export default function SettingsPageContent() {
 
       <section className="bd-settings-card" aria-labelledby="settings-title">
         <header className="bd-settings-hero">
-          <p>BD STUDIOS APPS · v{APP_VERSION}</p>
+          <p>BD STUDIO APP · v{APP_VERSION}</p>
           <h1 id="settings-title">{en ? "Settings" : "Pengaturan"}</h1>
           <span>{en ? "Choose how BD Studios Apps works for you." : "Atur bahasa dan tampilan BD Studios Apps."}</span>
         </header>

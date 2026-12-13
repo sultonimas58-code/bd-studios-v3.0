@@ -39,6 +39,8 @@ interface Props {
   onClipChange?: (index: number) => void;
   /** Ask the preview to jump to a global timeline position. */
   seekRequest?: { index: number; time: number; nonce: number } | null;
+  /** Fill the available stage height (one-screen editor layout) instead of a fixed max height. */
+  fillHeight?: boolean;
 }
 
 export default function VideoPreview({
@@ -59,6 +61,7 @@ export default function VideoPreview({
   clipStarts,
   onClipChange,
   seekRequest = null,
+  fillHeight = false,
 }: Props) {
   const { text } = useLanguage();
   const lastId = useRef(0);
@@ -579,6 +582,7 @@ export default function VideoPreview({
         // this wrapper only; the <video> itself is never animated).
         className={cn(
           "frame-reveal relative aspect-video w-full overflow-hidden rounded-[4px] border border-[var(--viewer-frame)] bg-[var(--viewer)]",
+          fillHeight && "bd-frame-fill",
           isFullscreen && "bd-preview-fullscreen"
         )}
         tabIndex={0}
@@ -693,7 +697,7 @@ export default function VideoPreview({
         )}
 
         {cropEditor && recipe && (
-          <CropOverlay crop={recipe.crop} ratio={cropEditor.ratio} sourceRatio={sourceRatio} onChange={cropEditor.onChange} />
+          <CropOverlay crop={recipe.crop} ratio={cropEditor.ratio} sourceRatio={sourceRatio} frameRatio={outputAspectRatio} onChange={cropEditor.onChange} />
         )}
 
         {/* Letterbox / Crop overlay */}

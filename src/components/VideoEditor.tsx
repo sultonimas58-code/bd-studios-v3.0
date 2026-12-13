@@ -17,7 +17,7 @@ import SoundtrackControl from "./SoundtrackControl";
 import FormatSelector from "./FormatSelector";
 import ExportSettings from "./ExportSettings";
 import WatermarkControl from "./WatermarkControl";
-import ExportOverlay, { type ExportSummary } from "./ExportOverlay";
+import type { ExportSummary } from "./ExportOverlay";
 import DownloadOnlyResult from "./DownloadOnlyResult";
 import ImageOverlay from "./ImageOverlay";
 import AdjustmentsControl, { hasAdjustments } from "./AdjustmentsControl";
@@ -29,6 +29,7 @@ import { trackFeature } from "@/lib/featureTelemetry";
 import { installSelfTest } from "@/lib/selfTest";
 import { deepEqual } from "@/lib/editHistory";
 import { getPresetById } from "@/lib/presets";
+import RatioControl from "./RatioControl";
 import { useTimelineFrames } from "@/hooks/useTimelineFrames";
 import { isNativeAndroid } from "@/lib/nativeDownloads";
 
@@ -55,6 +56,7 @@ import {
   Image as ImageIcon,
   ShieldCheck,
   Stamp,
+  Ratio,
 } from "lucide-react";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import HistoryControls from "./HistoryControls";
@@ -165,7 +167,7 @@ function AccordionSection({
 /** "(2)  Edit" — the reference's parenthetical marker beside a serif title. */
 function SectionHead({
   id,
-  marker,
+  marker: _marker,
   title,
   children,
   visuallyHidden,
@@ -176,22 +178,12 @@ function SectionHead({
   children?: React.ReactNode;
   visuallyHidden?: boolean;
 }) {
-  if (visuallyHidden) {
-    return (
+  return (
+    <div className="mb-1 flex min-h-8 items-center justify-end gap-2">
       <h2 id={id} className="sr-only">
         {title}
       </h2>
-    );
-  }
-  return (
-    <div className="section-head">
-      <span className="marker" aria-hidden="true">
-        ({marker})
-      </span>
-      <h2 id={id} className="serif text-2xl leading-none">
-        {title}
-      </h2>
-      {children && <div className="ml-auto flex items-center gap-1">{children}</div>}
+      {children}
     </div>
   );
 }
@@ -370,6 +362,40 @@ export default function VideoEditor() {
   });
   const [activeTool, setActiveTool] = useState<EditorToolLabel | null>(null);
   const [previewTime, setPreviewTime] = useState(0);
+  // The editor, the export options and the render progress are three screens
+  // of their own so the editing screen stays a single, scroll-free view.
+  const [screen, setScreen] = useState<"edit" | "export" | "render">("edit");
+
+  // Keep the screen awake on the render page; Android suspends a dimmed WebView.
+  const rendering = screen === "render" && (status === "exporting" || status === "loading-engine");
+  useEffect(() => {
+    if (!rendering) return;
+    let sentinel: WakeLockSentinel | null = null;
+    let cancelled = false;
+    const request = async () => {
+      try {
+        if (!("wakeLock" in navigator)) return;
+        const lock = await navigator.wakeLock.request("screen");
+        if (cancelled) {
+          void lock.release();
+          return;
+        }
+        sentinel = lock;
+      } catch {
+        // Not critical: the export still runs, the screen just may sleep.
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && !sentinel) void request();
+    };
+    void request();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      sentinel?.release().catch(() => {});
+    };
+  }, [rendering]);
   // The preview reports time on every frame; syncing that into React state
   // re-rendered the whole editor dozens of times a second. The playhead only
   // needs a few updates per second to look smooth.
@@ -402,7 +428,7 @@ export default function VideoEditor() {
       Overlay: "overlay",
       Kecepatan: "audio",
       Subtitle: "subtitle",
-      "Peningkat HD": "export",
+      Rasio: "resize",
       "Latar belakang": "background",
       Volume: "audio",
       Playback: "playback",
@@ -583,16 +609,131 @@ export default function VideoEditor() {
   const exportDisabled = !file || isProcessing || batch.running || join.running;
   const exportShortcut = isMac ? "⌘ Enter" : "Ctrl Enter";
 
+  // ── Export screen: its own page, so the editor stays light ────────────────
+  if (screen === "export") {
+    return (
+      <div className="bd-export-page mx-auto w-full max-w-2xl px-4 py-5 sm:px-6">
+        <header className="mb-5 flex items-center gap-3">
+          <button type="button" onClick={() => setScreen("edit")} className="btn btn-ghost btn-sm" aria-label={text("Kembali ke editor", "Back to the editor")}>
+            <ArrowLeft size={18} aria-hidden="true" />
+          </button>
+          <h1 className="text-lg font-semibold">{text("Ekspor", "Export")}</h1>
+        </header>
+        <div className="panel space-y-5 p-5 sm:p-6">
+          <p className="text-sm leading-6 text-[var(--muted)]">
+            {text("Atur format, ukuran, dan kualitas video. Tekan Ekspor untuk mulai merender.", "Choose the format, size and quality. Press Export to start rendering.")}
+          </p>
+          <div className="space-y-2">
+            <p className="label">{text("Resolusi dan frame", "Resolution and frame")}</p>
+            <PresetSelector recipe={recipe} onChange={updateRecipe} />
+          </div>
+          <FormatSelector recipe={recipe} onChange={updateRecipe} />
+          <ExportSettings recipe={recipe} duration={duration} onChange={updateRecipe} />
+          <dl className="grid grid-cols-3 divide-x divide-[var(--border)] border-y border-[var(--border)] py-3 text-xs">
+            <div className="pr-3">
+              <dt className="text-[var(--muted)]">{text("Format", "Format")}</dt>
+              <dd className="mt-0.5 font-medium">{output.summary.format}</dd>
+            </div>
+            <div className="px-3">
+              <dt className="text-[var(--muted)]">{text("Ukuran", "Size")}</dt>
+              <dd className="tabular mt-0.5 font-medium">{output.summary.resolution}</dd>
+            </div>
+            <div className="pl-3">
+              <dt className="text-[var(--muted)]">{text("Kualitas", "Quality")}</dt>
+              <dd className="mt-0.5 font-medium">{isAudioFormat(recipe.format) ? output.summary.quality : qualityLabel(recipe.quality, text)}</dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            onClick={() => {
+              setScreen("render");
+              handleExportClick();
+            }}
+            disabled={exportDisabled}
+            className="btn btn-primary btn-lg w-full"
+          >
+            <Download size={17} aria-hidden="true" />
+            {text("Ekspor video", "Export video")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Render screen: progress, then the finished file ──────────────────────
+  if (screen === "render") {
+    const processing = status === "loading-engine" || status === "exporting";
+    return (
+      <div className="bd-render-page mx-auto w-full max-w-2xl px-4 py-5 sm:px-6">
+        <header className="mb-5 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setScreen(processing ? "render" : "edit")}
+            disabled={processing}
+            className="btn btn-ghost btn-sm"
+            aria-label={text("Kembali ke editor", "Back to the editor")}
+            title={processing ? text("Tunggu sampai render selesai", "Wait for the render to finish") : text("Kembali ke editor", "Back to the editor")}
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+          </button>
+          <h1 className="text-lg font-semibold">{text("Render", "Render")}</h1>
+        </header>
+
+        {processing && (
+          <div className="panel space-y-5 p-6">
+            <h2 className="serif text-3xl leading-tight">
+              {status === "loading-engine" ? text("Memulai mesin video", "Starting the video engine") : text("Merender video", "Rendering video")}
+            </h2>
+            <p className="text-sm leading-6 text-[var(--muted)]">
+              {text("Video diproses di perangkat ini. Layar dijaga tetap menyala; Anda boleh menunggu di halaman ini.", "Your video is processed on this device. The screen is kept awake; you can stay on this page.")}
+            </p>
+            {status === "exporting" ? (
+              <>
+                <p className="display text-6xl tabular">{progress}<span className="marker ml-1 text-3xl text-[var(--text-secondary)]">%</span></p>
+                <div className="progress-track" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="progress-fill" style={{ transform: `scaleX(${progress / 100})` }} />
+                </div>
+              </>
+            ) : (
+              <div className="progress-track progress-indeterminate" aria-hidden="true" />
+            )}
+            <button type="button" onClick={cancelExport} className="btn btn-secondary">
+              {text("Batalkan render", "Cancel export")}
+            </button>
+          </div>
+        )}
+
+        {!processing && status === "done" && result && (
+          <DownloadOnlyResult
+            result={result}
+            soundOnCompletion={recipe.soundOnCompletion}
+            onDownloaded={() => setScreen("edit")}
+          />
+        )}
+
+        {!processing && status === "error" && (
+          <div className="panel space-y-4 p-6">
+            <div role="alert" className="callout callout-error">
+              <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--error)]" />
+              <p className="min-w-0 flex-1 text-sm">{error ?? text("Ekspor tidak selesai.", "Export didn't finish.")}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setScreen("export")} className="btn btn-secondary">
+                {text("Kembali ke pengaturan", "Back to settings")}
+              </button>
+              <button type="button" onClick={handleExportClick} className="btn btn-primary">
+                {text("Coba lagi", "Try again")}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="relative flex flex-col">
-      <ExportOverlay
-        status={status}
-        progress={progress}
-        exportStartedAt={exportStartedAt}
-        onCancel={cancelExport}
-        summary={output.summary}
-        notice={exportNotice}
-      />
+    <div className="bd-editor-screen relative flex flex-col">
+
 
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         {status === "exporting" && progress % 10 === 0 && text(`Mengekspor video: ${progress}%`, `Exporting video: ${progress}%`)}
@@ -603,9 +744,7 @@ export default function VideoEditor() {
       <div
         data-mobile-home={!file ? "true" : "false"}
         className={cn(
-          "mx-auto w-full max-w-[1080px] flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6",
-          // Reserve space on mobile so the fixed export bar never covers content.
-          file && "max-lg:pb-28"
+          "mx-auto w-full max-w-[1080px] flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
         )}
       >
         <header className="mb-4 flex items-center gap-2">
@@ -613,6 +752,16 @@ export default function VideoEditor() {
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
           <h1 className="text-base font-semibold sm:text-lg">{text("Ruang Editor", "Editor Workspace")}</h1>
+          <button
+            type="button"
+            onClick={() => setScreen("export")}
+            disabled={!file}
+            className="btn btn-primary btn-sm ml-auto"
+            title={!file ? text("Buka video untuk mengaktifkan ekspor", "Open a video to enable export") : text("Buka halaman ekspor", "Open the export page")}
+          >
+            <Download size={16} aria-hidden="true" />
+            {text("Ekspor", "Export")}
+          </button>
         </header>
 
         <div className="grid grid-cols-1 gap-5 lg:items-start lg:gap-5">
@@ -634,8 +783,9 @@ export default function VideoEditor() {
 
               {file && (
                 <>
-                  <div>
+                  <div className="bd-stage">
                     <VideoPreview
+                      fillHeight
                       file={file}
                       recipe={recipe}
                       backgroundImageFile={backgroundImageFile}
@@ -769,18 +919,38 @@ export default function VideoEditor() {
             {file && (
               <section
                 data-editor-single-panel
+                data-open={activeTool !== null ? "true" : "false"}
                 aria-labelledby="edit-heading"
                 inert={isProcessing}
                 className={cn(
-                  "enter transition-opacity duration-base",
+                  "bd-tools-panel enter transition-opacity duration-base",
                   isProcessing && "opacity-60"
                 )}
                 style={{ "--enter-delay": "120ms" } as React.CSSProperties}
               >
+                <div className="bd-sheet-handle lg:hidden">
+                  <span aria-hidden="true" />
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveTool(null)}>
+                    {text("Tutup", "Close")}
+                  </button>
+                </div>
                 <SectionHead id="edit-heading" marker="2" title={text("Menu edit", "Edit menu")}>
                   <HistoryControls canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} />
                 </SectionHead>
                 <div className="divide-y divide-[var(--border)] border-b border-[var(--border)]">
+                <AccordionSection
+                  id="resize"
+                  icon={<Ratio size={15} />}
+                  title={text("Rasio", "Ratio")}
+                  summary={output.presetLabel}
+                  isOpen={openSections.resize}
+                  onToggle={() => toggleSection("resize")}
+                >
+                  <div className="space-y-3">
+                    <RatioControl recipe={recipe} onChange={updateRecipe} />
+                    <FramingControl recipe={recipe} onChange={updateRecipe} />
+                  </div>
+                </AccordionSection>
                 <AccordionSection
                   id="join"
                   icon={<Combine size={15} />}
@@ -1099,208 +1269,10 @@ export default function VideoEditor() {
           {/* On desktop the panel is capped at the viewport height: settings
               scroll inside it and the summary + Export button stay pinned, so
               the primary action is always visible. */}
-          <aside
-            aria-labelledby="output-heading"
-            className="enter lg:sticky lg:top-[76px]"
-            style={{ "--enter-delay": "200ms" } as React.CSSProperties}
-          >
-            <section
-              inert={exportDisabled}
-              className={cn(
-                "panel flex flex-col overflow-hidden transition-opacity duration-base lg:max-h-[calc(100dvh-100px)]",
-                exportDisabled && "opacity-60"
-              )}
-            >
-              <div className="flex items-baseline justify-between gap-2 border-b border-[var(--border)] px-4 pb-3 pt-4">
-                <div className="flex items-baseline gap-3">
-                  {file && (
-                    <span className="marker" aria-hidden="true">
-                      (3)
-                    </span>
-                  )}
-                  <h2 id="output-heading" className="text-xl leading-none">
-                    {text("Pilihan Ekspor", "Export options")}
-                  </h2>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={handleCopyLink}
-                    className="btn btn-ghost btn-sm"
-                    title={text("Salin tautan yang membuka kembali BD Cut Studio dengan pengaturan ini", "Copy a link that reopens BD Cut Studio with these settings")}
-                  >
-                    {shareCopied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-                    {shareCopied ? text("Tersalin", "Copied") : text("Salin tautan pengaturan", "Copy settings link")}
-                  </button>
-                </div>
-              </div>
 
-              {!file && (
-                <p className="border-b border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)]">
-                  {text("Buka video untuk memilih ukuran, format, dan kualitas hasil.", "Open a video to choose its output size, format and quality.")}
-                </p>
-              )}
-
-              <div data-scroll-area className="min-h-0 flex-1 divide-y divide-[var(--border)] overflow-y-auto overscroll-contain px-3">
-                <AccordionSection
-                  id="profile"
-                  revealOnOpen
-                  icon={<Bookmark size={15} />}
-                  title={text("Profile", "Profile")}
-                  summary={
-                    [...BUILT_IN_PROFILES, ...exportProfiles.profiles].find((p) => profileMatches(recipe, p.settings))
-                      ?.name ?? text("Pengaturan kustom", "Custom settings")
-                  }
-                  isOpen={openSections.profile}
-                  onToggle={() => toggleSection("profile")}
-                >
-                  <ExportProfiles
-                    recipe={recipe}
-                    userProfiles={exportProfiles.profiles}
-                    status={exportProfiles.status}
-                    onApply={(settings) => {
-                      applyExportProfile(settings);
-                      const builtIn = BUILT_IN_PROFILES.find((p) => deepEqual(p.settings, settings));
-                      // Only the built-in slug or "custom": never a profile's name.
-                      trackFeature("export_profile", "apply", { profile: builtIn?.id ?? "custom" });
-                    }}
-                    onSave={(name, settings) => {
-                      const change = exportProfiles.save(name, settings);
-                      if (change.ok) trackFeature("export_profile", "save");
-                      return change;
-                    }}
-                    onRename={(id, name) => {
-                      const change = exportProfiles.rename(id, name);
-                      if (change.ok) trackFeature("export_profile", "rename");
-                      return change;
-                    }}
-                    onDelete={(id) => {
-                      const change = exportProfiles.remove(id);
-                      if (change.ok) trackFeature("export_profile", "delete");
-                      return change;
-                    }}
-                  />
-                </AccordionSection>
-
-                <AccordionSection
-                  id="resize"
-                  revealOnOpen
-                  icon={<Layers size={15} />}
-                  title={text("Ukuran dan framing", "Size and framing")}
-                  summary={`${output.presetLabel} · ${output.framing}`}
-                  isOpen={openSections.resize}
-                  onToggle={() => toggleSection("resize")}
-                >
-                  {recommendedPreset && (
-                    <p className="callout callout-info mb-3 px-3 py-2 text-xs">
-                      {text(`Disarankan untuk video ${recommendedPreset.label.replace(/\s/g, "")} ini:`, `Suggested for this ${recommendedPreset.label.replace(/\s/g, "")} video:`)}{" "}
-                      {(recommendedPreset.platform.split("·")[0] ?? "").trim()}
-                    </p>
-                  )}
-                  <div className="space-y-3">
-                    <PresetSelector recipe={recipe} onChange={updateRecipe} />
-                    <FramingControl recipe={recipe} onChange={updateRecipe} />
-                  </div>
-                </AccordionSection>
-
-                <div className="px-1 py-4">
-                  <FormatSelector recipe={recipe} onChange={updateRecipe} />
-                </div>
-
-                <AccordionSection
-                  id="export"
-                  revealOnOpen
-                  icon={<SlidersHorizontal size={15} />}
-                  title={text("Kualitas dan pemrosesan", "Quality and processing")}
-                  summary={qualityLabel(recipe.quality, text)}
-                  isOpen={openSections.export}
-                  onToggle={() => toggleSection("export")}
-                >
-                  <div className="space-y-5">
-                    <ExportSettings recipe={recipe} duration={duration} onChange={updateRecipe} />
-                  </div>
-                </AccordionSection>
-
-              </div>
-
-              <div className="shrink-0 space-y-4 border-t border-[var(--border)] px-4 py-4">
-                {file && (
-                  <dl className="grid grid-cols-3 divide-x divide-[var(--border)] text-xs lg:[@media(max-height:820px)]:hidden">
-                    <div className="pr-3">
-                      <dt className="text-[var(--muted)]">{text("Format", "Format")}</dt>
-                      <dd className="mt-0.5 font-medium">{output.summary.format}</dd>
-                    </div>
-                    <div className="px-3">
-                      <dt className="text-[var(--muted)]">{text("Ukuran", "Size")}</dt>
-                      <dd className="tabular mt-0.5 font-medium">{output.summary.resolution}</dd>
-                    </div>
-                    <div className="pl-3">
-                      <dt className="text-[var(--muted)]">{text("Kualitas", "Quality")}</dt>
-                      <dd className="mt-0.5 font-medium">{isAudioFormat(recipe.format) ? output.summary.quality : qualityLabel(recipe.quality, text)}</dd>
-                    </div>
-                  </dl>
-                )}
-                <button
-                  id="export-button"
-                  type="button"
-                  onClick={handleExportClick}
-                  disabled={exportDisabled}
-                  title={!file ? text("Buka video untuk mengaktifkan ekspor", "Open a video to enable export") : text(`Ekspor (${exportShortcut})`, `Export (${exportShortcut})`)}
-                  // Hidden on mobile — replaced by the fixed bottom bar below.
-                  // After a successful export, Download is the primary action,
-                  // so this steps down to secondary.
-                  className={cn(
-                    "btn btn-lg hidden w-full lg:inline-flex",
-                    status === "done" ? "btn-secondary" : "btn-primary"
-                  )}
-                >
-                  <Download size={16} aria-hidden="true" />
-                  {isProcessing ? text("Mengekspor…", "Exporting…") : status === "done" ? text("Ekspor lagi", "Export again") : text("Ekspor video", "Export video")}
-                </button>
-                <div className="hidden items-center justify-between text-2xs text-[var(--muted)] lg:flex">
-                  <span>
-                    <kbd className="kbd">{isMac ? "⌘" : "Ctrl"}</kbd> <kbd className="kbd">Enter</kbd> {text("untuk ekspor", "to export")}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={resetSettings}
-                    className="link rounded text-[var(--muted)] hover:text-[var(--text)]"
-                    title={text("Atur ulang semua pengaturan ke bawaan (dapat dibatalkan)", "Reset every setting to its default (undoable)")}
-                  >
-                    {text("Atur ulang pengaturan", "Reset settings")}
-                  </button>
-                </div>
-              </div>
-            </section>
-          </aside>
         </div>
       </div>
 
-      {/* Mobile-only export bar — keeps Export reachable without scrolling to the sidebar. */}
-      {file && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--bg)] px-4 py-3 [padding-bottom:calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 lg:hidden">
-          {/* Same gutters as the page, so on tablets the bar lines up with the content above. */}
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1 text-xs">
-              <p className="truncate font-medium">
-                {output.summary.format} · {output.summary.resolution}
-              </p>
-              <p className="truncate text-[var(--muted)]">
-                {isAudioFormat(recipe.format) ? output.summary.quality : text(`kualitas ${qualityLabel(recipe.quality, text)}`, `${qualityLabel(recipe.quality, text)} quality`)}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleExportClick}
-              disabled={isProcessing}
-              className="btn btn-primary btn-lg shrink-0"
-            >
-              <Download size={16} aria-hidden="true" />
-              {isProcessing ? text("Mengekspor…", "Exporting…") : text("Ekspor", "Export")}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

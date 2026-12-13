@@ -37,9 +37,9 @@ describe("language and post-render download", () => {
     });
 
     expect(localStorage.getItem("bd-cut-language")).toBe("en");
-    expect(screen.getByRole("heading", { name: "Your export is ready" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your video is ready" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Download video" })).toHaveAttribute("download", "bd-cut-1280x720.mp4");
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to the editor" })).toBeInTheDocument();
   });
 
   it("shows the exact Indonesian screen-on and download reminder while rendering", () => {

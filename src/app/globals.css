@@ -1199,7 +1199,7 @@ html[data-native-android="true"] [id] {
 .bd-back-link { display: inline-flex; min-height: 42px; align-items: center; gap: 10px; border-radius: 12px; padding: 8px 11px; color: var(--text-secondary); font-size: 15px; font-weight: 700; text-decoration: none; }
 .bd-back-link:hover { background: var(--surface-2); color: var(--text); }
 .bd-settings-card { width: min(100%, 760px); overflow: hidden; margin: 20px auto 0; border: 1px solid var(--border); border-radius: 25px; background: var(--surface); box-shadow: var(--shadow-overlay); }
-.bd-settings-hero { padding: clamp(24px, 5vw, 42px); background: linear-gradient(115deg, #6520d6, #a12bea 68%, #bd37f4); color: #fff; }
+.bd-settings-hero { padding: clamp(24px, 5vw, 42px); background: #0a0a0a; color: #fff; }
 .bd-settings-hero p { margin: 0; color: rgba(255,255,255,.77); font-size: 11px; font-weight: 800; letter-spacing: .2em; }
 .bd-settings-hero h1 { margin: 11px 0 5px; color: #fff; font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 850; letter-spacing: -.045em; line-height: 1.04; }
 /* Global heading colours follow the theme; keep the hero readable on its gradient. */
@@ -1477,3 +1477,133 @@ html:not(.dark) .bd-home-brand-copy > span { color: #121211; }
 html:not(.dark) .bd-home-brand-copy small { border-color: #d8d6d0; color: #4a4744; }
 
 /* Backdrop blur is disabled app-wide: WebView repaints it every scroll frame. */
+
+/*
+ * One-screen editor on phones: the header, preview, timeline and tool dock
+ * share a single viewport, like YouCut. Tool options open as a bottom sheet
+ * above the dock instead of growing the page.
+ */
+@media (max-width: 1023px) {
+  body:has(.bd-editor-screen:has(.bd-stage)) {
+    overflow: hidden;
+  }
+  .bd-editor-screen:has(.bd-stage) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .bd-editor-screen:has(.bd-stage) > [data-mobile-home] {
+    display: flex;
+    max-width: none;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem calc(5.4rem + env(safe-area-inset-bottom));
+  }
+  .bd-editor-screen:has(.bd-stage) > [data-mobile-home] > header {
+    flex: none;
+    margin-bottom: 0;
+  }
+  .bd-editor-screen:has(.bd-stage) > [data-mobile-home] > .grid {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .bd-editor-screen:has(.bd-stage) > [data-mobile-home] > .grid > div:first-child {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .bd-editor-screen section[aria-labelledby="video-heading"] {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .bd-editor-screen:has(.bd-stage) section[aria-labelledby="upload-requirements-title"] {
+    display: none;
+  }
+  .bd-stage {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+  }
+  .bd-frame-fill {
+    width: auto;
+    flex: none;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+  }
+  .bd-timeline {
+    flex: none;
+  }
+  /* The floating preview tools take the room the picture needs on a phone. */
+  .bd-editor-screen:has(.bd-stage) .bd-stage > div.mt-3 {
+    display: none;
+  }
+  .bd-editor-dock {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 14px 14px 0 0;
+    padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.12);
+  }
+  .bd-editor-tool {
+    min-width: 3.9rem;
+    min-height: 3.2rem;
+    font-size: 0.6rem;
+  }
+  .bd-tools-panel {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
+    max-height: 66dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 16px 16px 0 0;
+    background: var(--surface);
+    padding: 0.25rem 0.85rem calc(0.9rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.22);
+  }
+  .bd-tools-panel[data-open="false"] {
+    display: none;
+  }
+  .bd-sheet-handle {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0 -0.85rem;
+    padding: 0.4rem 0.85rem 0.3rem;
+    background: var(--surface);
+  }
+  .bd-sheet-handle > span {
+    display: block;
+    width: 2.5rem;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border);
+  }
+}
