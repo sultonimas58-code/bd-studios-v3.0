@@ -11,6 +11,7 @@
  * or imported, is migrated to the current version and then validated in full.
  */
 import { DEFAULT_RECIPE, SPEED_STEPS } from "./constants";
+import type { EditRecipe } from "./types";
 import { isWithin1080p, PRESETS } from "./presets";
 import { clampCrop, isValidCrop } from "./crop";
 import { normalizeBackgroundColor, OUTPUT_FORMATS, RECIPE_VERSION, type OverlayPosition, type TextOverlay } from "./types";

@@ -36,9 +36,10 @@ function centred(ratio: number, outer: number) {
   return { top: 0, bottom: 0, left: band, right: band };
 }
 
-/** Where the source picture sits in the 16:9 viewer (it is shown `object-contain`), as % insets. */
-export function sourceRect(sourceRatio: number) {
-  return centred(sourceRatio > 0 ? sourceRatio : VIEWER_RATIO, VIEWER_RATIO);
+/** Where the source picture sits in a viewer of `viewerRatio` (it is shown `object-contain`), as % insets. */
+export function sourceRect(sourceRatio: number, viewerRatio: number = VIEWER_RATIO) {
+  const outer = viewerRatio > 0 ? viewerRatio : VIEWER_RATIO;
+  return centred(sourceRatio > 0 ? sourceRatio : outer, outer);
 }
 
 export function outputFrame(

@@ -4,13 +4,13 @@ import {
   ArrowLeftRight,
   Captions,
   Crop,
-  Download,
   Image,
   Layers,
   Music2,
   RotateCcw,
   Scissors,
   SlidersHorizontal,
+  Ratio,
   Sparkles,
   Stamp,
   Type,
@@ -30,7 +30,7 @@ export const EDITOR_TOOL_ORDER = [
   "Overlay",
   "Kecepatan",
   "Subtitle",
-  "Peningkat HD",
+  "Rasio",
   "Latar belakang",
   "Volume",
   "Playback",
@@ -47,7 +47,6 @@ export type PanelTarget =
   | "watermark"
   | "overlay"
   | "subtitle"
-  | "export"
   | "resize"
   | "crop"
   | "animation"
@@ -71,7 +70,7 @@ const TOOLS: Tool[] = [
   { label: "Overlay", icon: Layers, target: "overlay" },
   { label: "Kecepatan", icon: Gauge, target: "audio" },
   { label: "Subtitle", icon: Captions, target: "subtitle" },
-  { label: "Peningkat HD", icon: Download, target: "export" },
+  { label: "Rasio", icon: Ratio, target: "resize" },
   { label: "Latar belakang", icon: Image, target: "background" },
   { label: "Volume", icon: Volume2, target: "audio" },
   { label: "Playback", icon: RotateCcw, target: "playback" },
@@ -90,7 +89,7 @@ const TOOL_ENGLISH: Record<EditorToolLabel, string> = {
   Overlay: "Overlay",
   Kecepatan: "Speed",
   Subtitle: "Subtitles",
-  "Peningkat HD": "HD enhancer",
+  Rasio: "Aspect ratio",
   "Latar belakang": "Background",
   Volume: "Volume",
   Playback: "Playback",

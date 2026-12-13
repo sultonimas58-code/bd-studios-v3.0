@@ -559,8 +559,20 @@ export function useVideoEditor() {
         baseline = toEditState(migratePersistedRecipe(shared), imageOverlay);
       } else if (saved) {
         // The saved project is the most complete record of the last session;
-        // the URL only mirrors the simple recipe fields.
-        baseline = saved.edit;
+        // the URL only mirrors the simple recipe fields. Export-menu choices
+        // belong to one export, so they always start at their defaults.
+        baseline = {
+          ...saved.edit,
+          recipe: {
+            ...saved.edit.recipe,
+            format: DEFAULT_RECIPE.format,
+            quality: DEFAULT_RECIPE.quality,
+            sharpness: DEFAULT_RECIPE.sharpness,
+            upscaleEnhancement: DEFAULT_RECIPE.upscaleEnhancement,
+            stabilization: DEFAULT_RECIPE.stabilization,
+            denoise: DEFAULT_RECIPE.denoise,
+          },
+        };
       } else if (recipeKeys.some((key) => params.has(key))) {
         const updatedPatch: Partial<EditRecipe> = {};
         recipeKeys.forEach((key) => {
