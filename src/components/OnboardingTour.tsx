@@ -246,7 +246,7 @@ function Tooltip({
       <div className="p-5">
         {stepIndex === 0 && (
           <Image
-            src="/icons/bd-cut-512.png"
+            src="/icons/bd-studios-512.png"
             width={64}
             height={64}
             alt={text("Logo BD Studios", "BD Studios logo")}
