@@ -426,7 +426,8 @@ export async function exportVideo(
   overlayOptions?: ImageOverlayOptions,
   knownDuration?: number,
   onEngineFallback?: (reason: StallReason) => void,
-  backgroundImageFile?: File | null
+  backgroundImageFile?: File | null,
+  onAIFallback?: (reason: string) => void
 ): Promise<ExportResult> {
   const useAIClarity = recipe.upscaleEnhancement;
   if (useAIClarity && (recipe.format === "gif" || recipe.format === "mp3" || recipe.format === "wav")) {
@@ -450,13 +451,24 @@ export async function exportVideo(
 
   try {
     const { enhanceRenderedVideo } = await import("./ai/videoClarity");
-    const enhanced = await enhanceRenderedVideo(rendered.blob, {
-      signal,
-      frameRate: 30,
-      onProgress: ({ completedFrames, totalFrames }) => {
-        onProgress(55 + (completedFrames / totalFrames) * 30);
-      },
-    });
+    let enhanced;
+    try {
+      enhanced = await enhanceRenderedVideo(rendered.blob, {
+        signal,
+        frameRate: 30,
+        onProgress: ({ completedFrames, totalFrames }) => {
+          onProgress(55 + (completedFrames / totalFrames) * 30);
+        },
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      // The render already succeeded. A device that cannot finish the AI pass
+      // in time still gets its video, without AI, instead of a frozen dialog.
+      console.warn("[BD Cut Studio] AI clarity skipped:", error);
+      onAIFallback?.(error instanceof Error ? error.message : String(error));
+      onProgress(100);
+      return rendered;
+    }
     if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError");
 
     await loadFFmpeg(signal);
@@ -492,7 +504,16 @@ export async function exportVideo(
       onEngineFallback?.(err.reason);
       onProgress(85);
       await loadFFmpeg(signal);
-      result = await finalize();
+      try {
+        result = await finalize();
+      } catch (retryError) {
+        if (signal?.aborted) throw retryError;
+        // The enhanced stream could not be muxed; the plain render still can be.
+        console.warn("[BD Cut Studio] AI finalize skipped:", retryError);
+        onAIFallback?.(retryError instanceof Error ? retryError.message : String(retryError));
+        onProgress(100);
+        return rendered;
+      }
     }
     rendered.dispose();
     onProgress(100);

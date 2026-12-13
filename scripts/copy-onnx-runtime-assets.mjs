@@ -7,7 +7,14 @@ const packageRoot = resolve(projectRoot, "node_modules/onnxruntime-web");
 const packageJson = JSON.parse(readFileSync(resolve(packageRoot, "package.json"), "utf8"));
 const sourceDirectory = resolve(packageRoot, "dist");
 const destinationDirectory = resolve(projectRoot, "public/onnxruntime");
-const runtimeFiles = ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"];
+// The WebGPU (JSEP) build loads the JSEP glue and, for async WebGPU calls,
+// the asyncify variant. The CPU backend inside the same build uses JSEP too.
+const runtimeFiles = [
+  "ort-wasm-simd-threaded.jsep.mjs",
+  "ort-wasm-simd-threaded.jsep.wasm",
+  "ort-wasm-simd-threaded.asyncify.mjs",
+  "ort-wasm-simd-threaded.asyncify.wasm",
+];
 
 rmSync(destinationDirectory, { recursive: true, force: true });
 mkdirSync(destinationDirectory, { recursive: true });

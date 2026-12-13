@@ -11,7 +11,7 @@ const runtimeMocks = vi.hoisted(() => {
   return { session, wasm, create };
 });
 
-vi.mock("onnxruntime-web/wasm", () => ({
+vi.mock("onnxruntime-web/webgpu", () => ({
   env: { wasm: runtimeMocks.wasm },
   InferenceSession: { create: runtimeMocks.create },
 }));
@@ -65,7 +65,7 @@ describe("ONNX Runtime Web AI engine", () => {
     const session = await loadOnnxModel("/models/sample.onnx");
     const outputs = await session.run({} as Parameters<typeof session.run>[0]);
 
-    expect(runtimeMocks.create).toHaveBeenCalledWith(expect.any(ArrayBuffer), {
+    expect(runtimeMocks.create).toHaveBeenCalledWith(expect.any(Uint8Array), {
       executionProviders: ["wasm"],
     });
     expect(outputs).toEqual({});

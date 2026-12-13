@@ -16,6 +16,9 @@ import {
   overrunLimitSeconds,
 } from "../ffmpeg";
 import { DEFAULT_RECIPE } from "../constants";
+import { enhanceRenderedVideo } from "../ai/videoClarity";
+
+vi.mock("../ai/videoClarity", () => ({ enhanceRenderedVideo: vi.fn() }));
 
 /**
  * Scripted stand-in for the FFmpeg worker. Each test decides how the worker
@@ -405,5 +408,37 @@ describe("joinClips", () => {
     // An unusable length goes as 0 ("unknown"), never Infinity.
     expect(message.clips.map((c) => c.duration)).toEqual([4, 0]);
     expect([message.width, message.height]).toEqual([1280, 720]);
+  });
+});
+
+describe("AI clarity fallback", () => {
+  const aiRecipe = () => ({ ...DEFAULT_RECIPE, upscaleEnhancement: true });
+
+  it("delivers the rendered video when the AI pass cannot finish", async () => {
+    script.onExport = (w, id) => w.emit(result(id));
+    vi.mocked(enhanceRenderedVideo).mockRejectedValueOnce(new Error("AI clarity needs more than 8 minutes on this device."));
+    const onProgress = vi.fn();
+    const onAIFallback = vi.fn();
+
+    const out = await exportVideo(file(), aiRecipe(), onProgress, undefined, undefined, undefined, 6, undefined, null, onAIFallback);
+
+    expect(out.size).toBe(8);
+    expect(onAIFallback).toHaveBeenCalledWith(expect.stringContaining("8 minutes"));
+    expect(onProgress).toHaveBeenLastCalledWith(100);
+  });
+
+  it("does not fall back when the user cancelled during the AI pass", async () => {
+    script.onExport = (w, id) => w.emit(result(id));
+    const controller = new AbortController();
+    vi.mocked(enhanceRenderedVideo).mockImplementationOnce(async () => {
+      controller.abort();
+      throw new DOMException("Export cancelled", "AbortError");
+    });
+    const onAIFallback = vi.fn();
+
+    await expect(
+      exportVideo(file(), aiRecipe(), vi.fn(), controller.signal, undefined, undefined, 6, undefined, null, onAIFallback)
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(onAIFallback).not.toHaveBeenCalled();
   });
 });

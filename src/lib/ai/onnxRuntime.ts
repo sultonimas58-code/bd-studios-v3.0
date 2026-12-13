@@ -1,15 +1,20 @@
-import type { InferenceSession as OrtInferenceSession } from "onnxruntime-web/wasm";
+import type { InferenceSession as OrtInferenceSession } from "onnxruntime-web/webgpu";
 
 const WASM_ASSET_DIRECTORY = "/onnxruntime/";
-const WASM_BINARY = "ort-wasm-simd-threaded.wasm";
-const WASM_LOADER = "ort-wasm-simd-threaded.mjs";
+/**
+ * The WebGPU build of the runtime uses the JSEP binary, which also contains
+ * the CPU backend. The WASM-only build cannot create a WebGPU session at all,
+ * which is why AI clarity used to run on the CPU everywhere.
+ */
+const WASM_BINARY = "ort-wasm-simd-threaded.jsep.wasm";
+const WASM_LOADER = "ort-wasm-simd-threaded.jsep.mjs";
 
 export type AiEngineState = "idle" | "initializing" | "ready" | "error";
 export type AiInputFeeds = Parameters<OrtInferenceSession["run"]>[0];
 export type AiInferenceOutputs = Awaited<ReturnType<OrtInferenceSession["run"]>>;
 export type OnnxModelSource = string | ArrayBuffer | Uint8Array;
 
-type OnnxRuntime = typeof import("onnxruntime-web/wasm");
+type OnnxRuntime = typeof import("onnxruntime-web/webgpu");
 
 export interface AiEngineStatus {
   state: AiEngineState;
@@ -34,6 +39,12 @@ let state: AiEngineState = "idle";
 let lastError: string | null = null;
 const activeSessions = new Set<AiInferenceSession>();
 
+/**
+ * Set once a WebGPU session failed to build (driver or model layout), so later
+ * sessions go straight to the CPU runtime instead of failing again.
+ */
+let webGpuUnusable = false;
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -56,6 +67,29 @@ export function checkBrowserCompatibility(): BrowserCompatibility {
 
 export function getAiEngineStatus(): AiEngineStatus {
   return { state, error: lastError };
+}
+
+/**
+ * The fastest runtime this browser can give us. WebGPU is 10-50x faster than
+ * the CPU runtime for Real-ESRGAN, which is the difference between minutes and
+ * hours on a phone. The CPU runtime stays in the list as the fallback.
+ */
+function resolveExecutionProviders(): ("webgpu" | "wasm")[] {
+  const hasWebGpu = typeof navigator !== "undefined" && "gpu" in navigator && Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
+  if (hasWebGpu && !webGpuUnusable) return ["webgpu", "wasm"];
+  return ["wasm"];
+}
+
+/**
+ * CPU inference is single-threaded unless the page is cross-origin isolated,
+ * which it is when the COOP/COEP headers are served (the same condition the
+ * multi-threaded FFmpeg core needs). More threads cut per-frame time a lot.
+ */
+function resolveWasmThreads(): number {
+  const isolated = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated;
+  if (!isolated) return 1;
+  const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 1 : 1;
+  return Math.max(1, Math.min(4, cores));
 }
 
 async function verifyRuntimeAssets(): Promise<void> {
@@ -99,9 +133,9 @@ export async function initializeAiEngine(): Promise<AiEngineStatus> {
   lastError = null;
   initialization = (async () => {
     try {
-      const ort = await import("onnxruntime-web/wasm");
+      const ort = await import("onnxruntime-web/webgpu");
       ort.env.wasm.wasmPaths = new URL(WASM_ASSET_DIRECTORY, window.location.origin).href;
-      ort.env.wasm.numThreads = 1;
+      ort.env.wasm.numThreads = resolveWasmThreads();
       runtime = ort;
       await verifyRuntimeAssets();
       state = "ready";
@@ -164,13 +198,7 @@ export async function loadOnnxModel(source: OnnxModelSource): Promise<AiInferenc
 
   try {
     const model = await readModelSource(source);
-    const sessionOptions = {
-      executionProviders: ["wasm"],
-    } as const;
-    const session =
-      model instanceof Uint8Array
-        ? await runtime.InferenceSession.create(model, sessionOptions)
-        : await runtime.InferenceSession.create(model, sessionOptions);
+    const session = await createSession(model);
     const managedSession = new AiInferenceSession(session);
     activeSessions.add(managedSession);
     return managedSession;
@@ -178,6 +206,27 @@ export async function loadOnnxModel(source: OnnxModelSource): Promise<AiInferenc
     if (error instanceof AiEngineError) throw error;
     throw new AiEngineError(`Model ONNX gagal dibuka: ${errorMessage(error)}`, { cause: error });
   }
+}
+
+async function createSession(model: ArrayBuffer | Uint8Array): Promise<OrtInferenceSession> {
+  const ort = runtime;
+  if (!ort) throw new AiEngineError("AI engine belum siap.");
+
+  const bytes = model instanceof Uint8Array ? model : new Uint8Array(model);
+
+  const providers = resolveExecutionProviders();
+  const attempts: ("webgpu" | "wasm")[][] = providers[0] === "webgpu" ? [providers, ["wasm"]] : [["wasm"]];
+
+  let lastFailure: unknown = null;
+  for (const executionProviders of attempts) {
+    try {
+      return await ort.InferenceSession.create(bytes, { executionProviders } as never);
+    } catch (error) {
+      lastFailure = error;
+      if (executionProviders[0] === "webgpu") webGpuUnusable = true;
+    }
+  }
+  throw lastFailure;
 }
 
 export async function disposeAiEngine(): Promise<void> {

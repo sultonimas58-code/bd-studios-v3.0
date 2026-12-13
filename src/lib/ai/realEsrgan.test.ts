@@ -24,7 +24,7 @@ class TestImageData {
   ) {}
 }
 
-vi.mock("onnxruntime-web/wasm", () => ({ Tensor: MockTensor }));
+vi.mock("onnxruntime-web/webgpu", () => ({ Tensor: MockTensor }));
 vi.mock("./onnxRuntime", () => ({ loadOnnxModel: runtimeMocks.loadOnnxModel }));
 
 import { disposeRealEsrgan, enhanceImageData } from "./realEsrgan";

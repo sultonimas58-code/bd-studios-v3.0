@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { EditRecipe, isAudioFormat } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
@@ -35,6 +36,8 @@ export default function ExportSettings({
 
   const isGif = recipe.format === "gif";
   const aiClarityUnavailable = isGif || isAudioFormat(recipe.format);
+  // WebGPU is what makes on-device Real-ESRGAN usable; without it, say so.
+  const hasGpu = useMemo(() => typeof navigator !== "undefined" && "gpu" in navigator, []);
   const sharpnessMode = recipe.upscaleEnhancement
     ? "super"
     : recipe.sharpness > 0
@@ -84,7 +87,10 @@ export default function ExportSettings({
           {aiClarityUnavailable
             ? text("Kejernihan AI tersedia untuk ekspor video MP4, WebM, dan MKV.", "AI clarity is available for MP4, WebM, and MKV video exports.")
             : sharpnessMode === "super"
-            ? text("Real-ESRGAN AI memproses setiap frame secara lokal. Render lebih lama; layar harus tetap menyala.", "Real-ESRGAN AI processes every frame locally. Rendering takes longer; keep the screen on.")
+            ? text(
+                "Real-ESRGAN AI memproses setiap frame secara lokal. Render lebih lama; layar harus tetap menyala.",
+                "Real-ESRGAN AI processes every frame locally. Rendering takes longer; keep the screen on."
+              ) + (hasGpu ? "" : text(" Perangkat/browser ini tidak menyediakan WebGPU, jadi AI berjalan di CPU dan biasanya terlalu lambat — ekspor akan selesai tanpa AI.", " This device/browser has no WebGPU, so AI runs on the CPU and is usually too slow — the export finishes without AI."))
             : text("Tajam memakai filter Lanczos. Pilih Super tajam · AI untuk peningkatan kejernihan berbasis model.", "Sharp uses a Lanczos filter. Choose Super sharp · AI for model-based clarity enhancement.")}
         </p>
       </div>

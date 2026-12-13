@@ -80,6 +80,7 @@ import { clearHistoryRecord, loadHistoryRecord, saveHistoryRecord } from "@/lib/
 import { resolveDuration } from "@/lib/mediaDuration";
 import { clearFrameCache } from "@/lib/frameCache";
 import { trackExportTools, trackFeature } from "@/lib/featureTelemetry";
+import { useLanguage } from "@/components/LanguageProvider";
 import { clampCrop, isFullFrame, isValidCrop } from "@/lib/crop";
 
 const DEFAULT_TITLE = "BD Cut 3 — Editor Video BD Studios Blitar";
@@ -341,6 +342,8 @@ function isValidValue(key: keyof EditRecipe, val: any): boolean {
 }
 
 export function useVideoEditor() {
+  // Export notices follow the app language, like the rest of the dialog.
+  const { text } = useLanguage();
   const [file, setFile] = useState<File | null>(null);
   // The selected image stays local to this editing session; recipe settings
   // continue to use the normal undoable history.
@@ -858,6 +861,15 @@ export function useVideoEditor() {
       trackProgress(0);
       setExportStartedAt(startedAt);
       setStatus("exporting");
+      if (recipe.upscaleEnhancement) {
+        // AI clarity runs after the render, so the dialog explains the pause.
+        setExportNotice(
+          text(
+            "Kejernihan AI berjalan setelah render. Di perangkat tanpa GPU bisa sangat lambat; ekspor tetap selesai tanpa AI bila perangkat tidak sanggup.",
+            "AI clarity runs after the render. Without a GPU this can be very slow; the export still finishes without AI if the device cannot keep up."
+          )
+        );
+      }
 
       const exportResult = await exportVideo(
         file,
@@ -885,7 +897,16 @@ export function useVideoEditor() {
           attempt.engineFallback(reason);
           setExportNotice("Switched to the single-threaded engine and started again. This takes longer.");
         },
-        backgroundImageFile
+        backgroundImageFile,
+        (reason) => {
+          // AI clarity is optional: the rendered video is delivered without it.
+          setExportNotice(
+            text(
+              `Kejernihan AI dilewati di perangkat ini (${reason}). Video tetap diekspor tanpa AI.`,
+              `AI clarity was skipped on this device (${reason}). The video is exported without AI.`
+            )
+          );
+        }
       );
       if (exportCancelledRef.current) return;
 
@@ -940,6 +961,7 @@ export function useVideoEditor() {
     recipe,
     result,
     status,
+    text,
   ]);
 
   useEffect(() => {

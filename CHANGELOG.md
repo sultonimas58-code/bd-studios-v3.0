@@ -21,7 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Phone previews are capped at 56dvh (52dvh in the APK), and vertical swipes over the video now scroll the page.
 
 ### Fixed
-- No changes released yet for this version.
+- AI clarity (Real-ESRGAN) no longer freezes the export at ~55%: inference yields between tiles, runs on WebGPU when the device has it, uses every CPU thread when the page is cross-origin isolated, and is cancelled by the Cancel button.
+- AI clarity now gives up with a clear notice when a device cannot finish it in time (or when inference stalls), and the already-rendered video is delivered without AI instead of an export dialog that never moves.
+- The bundled ONNX Runtime is now the WebGPU (JSEP) build with its asyncify files, so GPU inference can actually be used; the CPU runtime remains the fallback.
 
 ### Removed
 - No removals recorded yet for this version.

@@ -14,6 +14,45 @@ export interface VideoClarityResult {
   mimeType: string;
 }
 
+/**
+ * The AI pass gave up because this device cannot finish it in a reasonable
+ * time. The caller exports the already-rendered video instead of leaving the
+ * dialog frozen at the same percentage forever.
+ */
+export class AIClarityTooSlowError extends Error {
+  name = "AIClarityTooSlowError";
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+/** Default ceiling for the whole AI pass. */
+export const DEFAULT_AI_BUDGET_MS = 8 * 60_000;
+/** A frame that takes longer than this means the device is not keeping up. */
+const FRAME_TIMEOUT_MS = 60_000;
+/** How long the browser may take to expose the rendered video's metadata. */
+const METADATA_TIMEOUT_MS = 20_000;
+/** How long MediaRecorder may take to flush the last frames. */
+const RECORDER_STOP_TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(work: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    work,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+/** Smaller tiles on low-memory phones: the model's WASM heap is the limit. */
+function resolveTileSize(): number {
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return typeof memory === "number" && memory > 0 && memory <= 4 ? 96 : 192;
+}
+
 function abortError(): DOMException {
   return new DOMException("Export cancelled", "AbortError");
 }
@@ -94,10 +133,19 @@ function recorderType(): string {
 
 function stopRecorder(recorder: MediaRecorder): Promise<void> {
   if (recorder.state === "inactive") return Promise.resolve();
-  return new Promise((resolve) => {
-    recorder.addEventListener("stop", () => resolve(), { once: true });
-    recorder.stop();
-  });
+  return withTimeout(
+    new Promise<void>((resolve) => {
+      recorder.addEventListener("stop", () => resolve(), { once: true });
+      try {
+        recorder.requestData();
+      } catch {
+        // requestData can throw on a recorder that is already stopping.
+      }
+      recorder.stop();
+    }),
+    RECORDER_STOP_TIMEOUT_MS,
+    "The browser did not finish the temporary AI recording."
+  );
 }
 
 /** Enhances every rendered frame locally and records a temporary video-only stream. */
@@ -107,6 +155,8 @@ export async function enhanceRenderedVideo(
     signal?: AbortSignal;
     frameRate?: number;
     onProgress?: (progress: VideoClarityProgress) => void;
+    /** Ceiling for the whole pass; defaults to DEFAULT_AI_BUDGET_MS. */
+    budgetMs?: number;
   } = {}
 ): Promise<VideoClarityResult> {
   if (typeof window === "undefined") throw new Error("AI clarity is available only in a browser.");
@@ -126,9 +176,15 @@ export async function enhanceRenderedVideo(
   let stream: MediaStream | null = null;
   let recorder: MediaRecorder | null = null;
   const chunks: Blob[] = [];
+  const budgetMs = options.budgetMs ?? DEFAULT_AI_BUDGET_MS;
+  const startedAt = Date.now();
 
   try {
-    await waitForMetadata(video, options.signal);
+    await withTimeout(
+      waitForMetadata(video, options.signal),
+      METADATA_TIMEOUT_MS,
+      "The browser could not open the rendered video for AI clarity."
+    );
     const width = video.videoWidth;
     const height = video.videoHeight;
     const duration = video.duration;
@@ -156,17 +212,54 @@ export async function enhanceRenderedVideo(
     recorder.start(1000);
 
     const totalFrames = Math.max(1, Math.ceil(duration * frameRate));
+    // Tells the UI the AI pass started instead of leaving it at the render's
+    // last percentage.
+    options.onProgress?.({ completedFrames: 0, totalFrames });
+    const tileSize = resolveTileSize();
     for (let index = 0; index < totalFrames; index++) {
       assertNotAborted(options.signal);
+      if (Date.now() - startedAt > budgetMs) {
+        throw new AIClarityTooSlowError(
+          `AI clarity needs more than ${Math.round(budgetMs / 60_000)} minutes on this device.`
+        );
+      }
       const time = Math.min(index / frameRate, Math.max(0, duration - 0.001));
       await seekTo(video, time, options.signal);
       context.drawImage(video, 0, 0, width, height);
       const sourceFrame = context.getImageData(0, 0, width, height);
-      const enhancedFrame = await enhanceImageData(sourceFrame, { scale: 1 });
+      // Each frame gets a fair share of what is left, with some slack: a device
+      // that cannot keep up is told so during the first frame instead of after
+      // minutes of silent work.
+      const remainingFrames = totalFrames - index;
+      const shareMs = Math.max(0, budgetMs - (Date.now() - startedAt)) / remainingFrames;
+      const frameDeadline = Date.now() + Math.max(index === 0 ? 20_000 : 10_000, shareMs * 1.5);
+      let enhancedFrame;
+      try {
+        enhancedFrame = await enhanceImageData(sourceFrame, {
+          scale: 1,
+          tileSize,
+          signal: options.signal,
+          tileTimeoutMs: FRAME_TIMEOUT_MS,
+          deadline: frameDeadline,
+        });
+      } catch (error) {
+        if (options.signal?.aborted) throw error;
+        throw new AIClarityTooSlowError("This device is too slow for AI clarity.");
+      }
       assertNotAborted(options.signal);
       context.putImageData(enhancedFrame, 0, 0);
       videoTrack.requestFrame();
       options.onProgress?.({ completedFrames: index + 1, totalFrames });
+
+      // Project the finished frames onto the rest: giving up after a minute is
+      // far better than showing "2 min left" for an hour.
+      const elapsed = Date.now() - startedAt;
+      const perFrame = elapsed / (index + 1);
+      if (perFrame * totalFrames > budgetMs) {
+        throw new AIClarityTooSlowError(
+          `AI clarity would need about ${Math.round((perFrame * totalFrames) / 60_000)} minutes on this device.`
+        );
+      }
     }
 
     await stopRecorder(recorder);
