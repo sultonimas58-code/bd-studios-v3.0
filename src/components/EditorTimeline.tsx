@@ -169,6 +169,9 @@ export default function EditorTimeline({
 }: Props) {
   const { text } = useLanguage();
   const trackRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const [scrollLeft, setScrollLeft] = useState(0);
   const clipInputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [selectedClip, setSelectedClip] = useState<string | null>(null);
@@ -178,6 +181,30 @@ export default function EditorTimeline({
   const total = (totalDuration ?? duration) > 0 ? (totalDuration ?? duration) : 0;
   const multi = clips.length > 1;
   const clipIndex = clips.findIndex((clip) => clip.id === selectedClip);
+  // The strip is wider than the screen for long videos: during playback it
+  // scrolls to the left while the playhead stays at a fixed spot.
+  const PX_PER_SECOND = 22;
+  const contentWidth = Math.max(viewportWidth, total * PX_PER_SECOND);
+  const scale = total > 0 ? contentWidth / total : 0;
+
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    setViewportWidth(el.clientWidth);
+    const observer = new ResizeObserver(() => setViewportWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [file]);
+
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el || scale <= 0) return;
+    const target = Math.min(
+      Math.max(currentTime * scale - el.clientWidth * 0.3, 0),
+      Math.max(el.scrollWidth - el.clientWidth, 0)
+    );
+    if (Math.abs(el.scrollLeft - target) > 1) el.scrollLeft = target;
+  }, [currentTime, scale]);
 
   const timeFromClientX = useCallback(
     (clientX: number) => {
@@ -251,7 +278,11 @@ export default function EditorTimeline({
   if (!file) return null;
 
   const pct = (value: number) => (total > 0 ? Math.min(Math.max((value / total) * 100, 0), 100) : 0);
-  const playhead = pct(Math.min(Math.max(currentTime, 0), total));
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((value) => value * scale >= 60) ?? 600;
+  const ticks: number[] = [];
+  for (let t = 0; t <= total + 0.001; t += step) ticks.push(Math.round(t * 10) / 10);
+  // Fixed spot for the playhead; the strip scrolls underneath it.
+  const playheadX = Math.min(Math.max(currentTime * scale - scrollLeft, 0), Math.max(viewportWidth - 2, 0));
   const barStyle = (start: number, stop: number) => ({
     left: `${pct(start)}%`,
     width: `${Math.max(pct(stop) - pct(start), 0.8)}%`,
@@ -282,6 +313,7 @@ export default function EditorTimeline({
 
       <div className="bd-timeline-body">
         <div className="bd-timeline-labels" aria-hidden="true">
+          <span className="bd-ruler-spacer" />
           {FREE_TRACKS.map((track) => (
             <span key={track}>{text(`Lapis ${track + 1}`, `Layer ${track + 1}`)}</span>
           ))}
@@ -289,7 +321,23 @@ export default function EditorTimeline({
         </div>
 
         <div
+          ref={viewportRef}
+          className="bd-timeline-viewport"
+          onScroll={(event) => setScrollLeft(event.currentTarget.scrollLeft)}
+        >
+        <div
           ref={trackRef}
+          className="bd-timeline-content"
+          style={{ width: contentWidth > 0 ? `${contentWidth}px` : undefined }}
+        >
+          <div className="bd-timeline-ruler" aria-hidden="true">
+            {ticks.map((tick) => (
+              <span key={tick} className="bd-ruler-tick" style={{ left: `${pct(tick)}%` }}>
+                {Math.round(tick)}s
+              </span>
+            ))}
+          </div>
+        <div
           className="bd-timeline-tracks"
           onPointerDown={(event) => {
             if (event.target !== event.currentTarget) return;
@@ -453,7 +501,6 @@ export default function EditorTimeline({
                   </span>
                 </button>
               ))}
-              <div className="bd-timeline-playhead" style={{ left: `${playhead}%` }} aria-hidden="true" />
             </div>
           ) : (
           <div className="bd-track bd-track-video">
@@ -494,9 +541,9 @@ export default function EditorTimeline({
           </div>
           )}
 
-          {!multi && (
-            <div className="bd-timeline-playhead" style={{ left: `${playhead}%` }} aria-hidden="true" />
-          )}
+        </div>
+        </div>
+        <div className="bd-timeline-playhead" data-testid="timeline-playhead" style={{ left: `${playheadX}px` }} aria-hidden="true" />
         </div>
       </div>
 

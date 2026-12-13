@@ -71,38 +71,39 @@ async function editorWithFile() {
 }
 
 describe("useVideoEditor export lifecycle", () => {
-  it("a failed export keeps the user's settings, restarts the engine, and can be retried", async () => {
+  it("a failed export keeps the settings and retries automatically on a fresh engine", async () => {
     const { result } = await editorWithFile();
     act(() => result.current.updateRecipe({ speed: 2, brightness: 0.3 }));
 
     vi.mocked(exportVideo).mockRejectedValueOnce(new Error("ffmpeg exited with code 1"));
+    vi.mocked(exportVideo).mockResolvedValueOnce(okResult);
     await act(() => result.current.handleExport());
 
     expect(result.current.status).toBe("error");
-    expect(result.current.error).toMatch(/settings are kept/i);
+    expect(result.current.error).toBeNull();
+    expect(result.current.exportNotice).toMatch(/mencoba ulang otomatis/i);
     expect(result.current.recipe.speed).toBe(2);
     expect(result.current.recipe.brightness).toBe(0.3);
     expect(terminateFFmpeg).toHaveBeenCalledTimes(1);
 
-    vi.mocked(exportVideo).mockResolvedValueOnce(okResult);
-    await act(() => result.current.handleExport());
-    expect(result.current.status).toBe("done");
+    // The automatic retry starts on a fresh engine and succeeds.
+    await waitFor(() => expect(result.current.status).toBe("done"), { timeout: 4000 });
     expect(result.current.error).toBeNull();
     expect(result.current.result?.size).toBe(1000);
+    expect(vi.mocked(exportVideo)).toHaveBeenCalledTimes(2);
   });
 
-  it("a stalled multi-threaded export ends in an actionable error, not a frozen 0%", async () => {
+  it("a stalled multi-threaded export restarts automatically instead of freezing", async () => {
     const { result } = await editorWithFile();
     vi.mocked(exportVideo).mockRejectedValueOnce(new ExportStalledError("multi"));
-    await act(() => result.current.handleExport());
-    expect(result.current.status).toBe("error");
-    expect(result.current.error).toMatch(/single-threaded/i);
-    expect(result.current.error).toMatch(/retry export/i);
-    expect(terminateFFmpeg).toHaveBeenCalled();
-
     vi.mocked(exportVideo).mockResolvedValueOnce(okResult);
     await act(() => result.current.handleExport());
-    expect(result.current.status).toBe("done");
+    expect(result.current.status).toBe("error");
+    expect(result.current.error).toBeNull();
+    expect(result.current.exportNotice).toMatch(/mencoba ulang otomatis/i);
+    expect(terminateFFmpeg).toHaveBeenCalled();
+
+    await waitFor(() => expect(result.current.status).toBe("done"), { timeout: 4000 });
   });
 
   it("starts the encode phase at 0% even though engine load reported 100%", async () => {
