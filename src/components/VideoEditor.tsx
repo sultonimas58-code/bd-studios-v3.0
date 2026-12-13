@@ -57,6 +57,12 @@ import {
   ShieldCheck,
   Stamp,
   Ratio,
+  Undo2,
+  Redo2,
+  Play,
+  Pause,
+  Minimize2,
+  Maximize2,
 } from "lucide-react";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import HistoryControls from "./HistoryControls";
@@ -208,7 +214,7 @@ const SHORTCUTS: { keys: string[]; label: string; english: string }[] = [
 function KeyboardShortcutsPanel({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { text } = useLanguage();
   return (
-    <div className="border-b border-[var(--border)]">
+    <div className="bd-keyboard-panel border-b border-[var(--border)]">
       <button
         type="button"
         aria-expanded={open}
@@ -365,6 +371,8 @@ export default function VideoEditor() {
   // The editor, the export options and the render progress are three screens
   // of their own so the editing screen stays a single, scroll-free view.
   const [screen, setScreen] = useState<"edit" | "export" | "render">("edit");
+  const [playing, setPlaying] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
 
   // Keep the screen awake on the render page; Android suspends a dimmed WebView.
   const rendering = screen === "render" && (status === "exporting" || status === "loading-engine");
@@ -799,6 +807,9 @@ export default function VideoEditor() {
                       playlist={multiClip ? join.clips.map((clip) => clip.file) : null}
                       clipStarts={clipStarts}
                       seekRequest={seekRequest}
+                      fullscreen={fullscreen}
+                      onFullscreenChange={setFullscreen}
+                      onPlayingChange={setPlaying}
                       cropEditor={
                         openSections.crop
                           ? { ratio: aspectRatio(cropAspect, outputRatio), onChange: (crop) => updateRecipe({ crop }) }
@@ -807,58 +818,37 @@ export default function VideoEditor() {
                     />
                   </div>
 
-                  <EditorTimeline
-                    file={file}
-                    duration={duration}
-                    currentTime={previewTime}
-                    trimStart={recipe.trimStart}
-                    trimEnd={recipe.trimEnd}
-                    enabled={timelineFramesEnabled}
-                    totalDuration={totalDuration}
-                    clipStarts={clipStarts}
-                    onSeek={seekGlobal}
-                    onTrimChange={(start, end) => updateRecipe({ trimStart: start, trimEnd: end })}
-                    texts={recipe.textOverlays ?? []}
-                    selectedTextId={selectedTextId}
-                    onSelectText={setSelectedTextId}
-                    onUpdateText={handleUpdateTextOverlay}
-                    onAddText={(requestedTrack) => {
-                      const start = Math.min(previewTime, Math.max(totalDuration - 0.2, 0));
-                      const existing = recipe.textOverlays ?? [];
-                      const busy = new Set(
-                        existing
-                          .filter((item) => (item.start ?? 0) <= start && (item.end ?? totalDuration) > start)
-                          .map((item) => item.track ?? 0)
-                      );
-                      const freeTrack = [0, 1, 2].find((track) => !busy.has(track)) ?? 0;
-                      const track = typeof requestedTrack === "number" ? requestedTrack : freeTrack;
-                      const overlay = {
-                        ...createDefaultTextOverlay(),
-                        text: text("Teks baru", "New text"),
-                        start,
-                        end: Math.min(start + 3, totalDuration || start + 3),
-                        track,
-                      };
-                      updateRecipe({ textOverlays: [...existing, overlay] });
-                      setSelectedTextId(overlay.id);
-                      openToolPanel("text", "Teks");
-                    }}
-                    hasImageOverlay={!!overlayFile}
-                    onOpenOverlay={() => openToolPanel("overlay", "Overlay")}
-                    hasMusic={!!musicFile}
-                    musicName={musicFile?.name}
-                    onOpenAudio={() => openToolPanel("audio", "Musik")}
-                    clips={join.clips.map((clip) => ({
-                      id: clip.id,
-                      name: clip.file.name,
-                      duration: clip.duration,
-                      status: clip.status,
-                    }))}
-                    onAddClips={join.add}
-                    onMoveClip={join.move}
-                    onRemoveClip={join.remove}
+                  <div className="bd-preview-controls lg:hidden">
+                    <button type="button" className="bd-ctrl" onClick={undo} disabled={!canUndo} aria-label={text("Urungkan", "Undo")}>
+                      <Undo2 size={20} aria-hidden="true" />
+                    </button>
+                    <button type="button" className="bd-ctrl" onClick={redo} disabled={!canRedo} aria-label={text("Ulangi", "Redo")}>
+                      <Redo2 size={20} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="bd-ctrl bd-ctrl-play"
+                      onClick={() => {
+                        const video = videoRef.current;
+                        if (!video) return;
+                        if (video.paused) void video.play().catch(() => {});
+                        else video.pause();
+                      }}
+                      aria-label={playing ? text("Jeda", "Pause") : text("Putar", "Play")}
+                    >
+                      {playing ? <Pause size={24} aria-hidden="true" /> : <Play size={24} aria-hidden="true" />}
+                    </button>
+                    <button
+                      type="button"
+                      className="bd-ctrl"
+                      onClick={() => setFullscreen((open) => !open)}
+                      aria-label={fullscreen ? text("Keluar layar penuh", "Exit fullscreen") : text("Layar penuh", "Fullscreen")}
+                    >
+                      {fullscreen ? <Minimize2 size={20} aria-hidden="true" /> : <Maximize2 size={20} aria-hidden="true" />}
+                    </button>
+                  </div>
 
-                  />
+
                 </>
               )}
             </section>
@@ -915,6 +905,62 @@ export default function VideoEditor() {
 
             {file && <EditorToolDock enabled activeLabel={activeTool} onSelectAction={openToolPanel} />}
             {!file && <EditorToolDock enabled={false} activeLabel={null} onSelectAction={openToolPanel} />}
+
+            {file && (
+            <EditorTimeline
+              file={file}
+              duration={duration}
+              currentTime={previewTime}
+              trimStart={recipe.trimStart}
+              trimEnd={recipe.trimEnd}
+              enabled={timelineFramesEnabled}
+              totalDuration={totalDuration}
+              clipStarts={clipStarts}
+              onSeek={seekGlobal}
+              onTrimChange={(start, end) => updateRecipe({ trimStart: start, trimEnd: end })}
+              texts={recipe.textOverlays ?? []}
+              selectedTextId={selectedTextId}
+              onSelectText={setSelectedTextId}
+              onUpdateText={handleUpdateTextOverlay}
+              onAddText={(requestedTrack) => {
+                const start = Math.min(previewTime, Math.max(totalDuration - 0.2, 0));
+                const existing = recipe.textOverlays ?? [];
+                const busy = new Set(
+                  existing
+                    .filter((item) => (item.start ?? 0) <= start && (item.end ?? totalDuration) > start)
+                    .map((item) => item.track ?? 0)
+                );
+                const freeTrack = [0, 1, 2].find((track) => !busy.has(track)) ?? 0;
+                const track = typeof requestedTrack === "number" ? requestedTrack : freeTrack;
+                const overlay = {
+                  ...createDefaultTextOverlay(),
+                  text: text("Teks baru", "New text"),
+                  start,
+                  end: Math.min(start + 3, totalDuration || start + 3),
+                  track,
+                };
+                updateRecipe({ textOverlays: [...existing, overlay] });
+                setSelectedTextId(overlay.id);
+                openToolPanel("text", "Teks");
+              }}
+              hasImageOverlay={!!overlayFile}
+              onOpenOverlay={() => openToolPanel("overlay", "Overlay")}
+              hasMusic={!!musicFile}
+              musicName={musicFile?.name}
+              onOpenAudio={() => openToolPanel("audio", "Musik")}
+              clips={join.clips.map((clip) => ({
+                id: clip.id,
+                name: clip.file.name,
+                duration: clip.duration,
+                status: clip.status,
+              }))}
+              onAddClips={join.add}
+              onMoveClip={join.move}
+              onRemoveClip={join.remove}
+              keepAudio={recipe.keepAudio}
+              onToggleAudio={() => updateRecipe({ keepAudio: !recipe.keepAudio })}
+            />
+            )}
 
             {file && (
               <section
