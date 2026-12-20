@@ -1,0 +1,187 @@
+export const TOKEN_TTL_SECONDS = 72 * 60 * 60;
+const SESSION_STORAGE_KEY = "bd-studios-access-session-v1";
+const REDEEMED_STORAGE_KEY = "bd-studios-redeemed-tokens-v1";
+const CORE_LENGTH = 51;
+const SIGNATURE_HEX_LENGTH = 128;
+const DEFAULT_TOKEN_SIGNING_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAYAxQ4dYJfm46ofZc+DEZgRdDw3tZ94sUW5YdXvKfpDk=\n-----END PUBLIC KEY-----";
+
+export type TokenValidation =
+  | { ok: true; token: string; issuedAt: number; expiresAt: number; tokenHash: string }
+  | { ok: false; reason: "invalid" | "expired" | "future" | "used" | "unconfigured" | "unsupported" | "storage" };
+
+export interface AccessSession {
+  token: string;
+  tokenHash: string;
+  issuedAt: number;
+  expiresAt: number;
+}
+
+function normalizedPublicKey(): string {
+  return (process.env.NEXT_PUBLIC_TOKEN_SIGNING_PUBLIC_KEY || DEFAULT_TOKEN_SIGNING_PUBLIC_KEY).replace(/\\n/g, "\n").trim();
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function hexToBytes(value: string): Uint8Array {
+  return Uint8Array.from(value.match(/.{2}/g) ?? [], (byte) => Number.parseInt(byte, 16));
+}
+
+function readPublicKeyDer(): Uint8Array | null {
+  const pem = normalizedPublicKey();
+  if (!pem) return null;
+  const encoded = pem
+    .replace(/-----BEGIN PUBLIC KEY-----/g, "")
+    .replace(/-----END PUBLIC KEY-----/g, "")
+    .replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return null;
+  try {
+    return base64ToBytes(encoded);
+  } catch {
+    return null;
+  }
+}
+
+function getStoredRedeemedTokens(): string[] {
+  try {
+    const value = localStorage.getItem(REDEEMED_STORAGE_KEY);
+    const parsed: unknown = value ? JSON.parse(value) : [];
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function markRedeemed(tokenHash: string): boolean {
+  try {
+    const current = getStoredRedeemedTokens();
+    if (current.includes(tokenHash)) return false;
+    localStorage.setItem(REDEEMED_STORAGE_KEY, JSON.stringify([...current.slice(-999), tokenHash]));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function validateAccessToken(input: string, nowMs = Date.now()): Promise<TokenValidation> {
+  const token = input.trim().toUpperCase();
+  if (!/^BD-[A-Z0-9]+[A-F0-9]{128}$/.test(token)) return { ok: false, reason: "invalid" };
+
+  const body = token.slice(3);
+  const core = body.slice(0, -SIGNATURE_HEX_LENGTH);
+  const signatureHex = body.slice(-SIGNATURE_HEX_LENGTH);
+  if (core.length !== CORE_LENGTH || !/^[A-Z0-9]+$/.test(core)) return { ok: false, reason: "invalid" };
+
+  const publicKeyDer = readPublicKeyDer();
+  if (!publicKeyDer) return { ok: false, reason: "unconfigured" };
+  if (!globalThis.crypto?.subtle) return { ok: false, reason: "unsupported" };
+
+  try {
+    const publicKeyData = Uint8Array.from(publicKeyDer).buffer as ArrayBuffer;
+    const signatureData = Uint8Array.from(hexToBytes(signatureHex)).buffer as ArrayBuffer;
+    const publicKey = await crypto.subtle.importKey(
+      "spki",
+      publicKeyData,
+      { name: "Ed25519" },
+      false,
+      ["verify"],
+    );
+    const signatureIsValid = await crypto.subtle.verify(
+      { name: "Ed25519" },
+      publicKey,
+      signatureData,
+      new TextEncoder().encode(core),
+    );
+    if (!signatureIsValid) return { ok: false, reason: "invalid" };
+  } catch {
+    return { ok: false, reason: "unsupported" };
+  }
+
+  const timestamps = core.slice(-14);
+  if (!/^[0-9A-Z]{14}$/.test(timestamps)) return { ok: false, reason: "invalid" };
+  const issuedAt = Number.parseInt(timestamps.slice(0, 7), 36);
+  const expiresAt = Number.parseInt(timestamps.slice(7), 36);
+  if (!Number.isSafeInteger(issuedAt) || !Number.isSafeInteger(expiresAt)) return { ok: false, reason: "invalid" };
+  if (expiresAt - issuedAt !== TOKEN_TTL_SECONDS) return { ok: false, reason: "invalid" };
+  const nowSeconds = Math.floor(nowMs / 1000);
+  if (issuedAt > nowSeconds + 300) return { ok: false, reason: "future" };
+  if (nowSeconds >= expiresAt) return { ok: false, reason: "expired" };
+
+  return { ok: true, token, issuedAt, expiresAt, tokenHash: await sha256Hex(token) };
+}
+
+export async function restoreAccessSession(): Promise<AccessSession | null> {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const stored: unknown = JSON.parse(raw);
+    if (!stored || typeof stored !== "object" || !("token" in stored) || typeof stored.token !== "string") {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    const validation = await validateAccessToken(stored.token);
+    if (!validation.ok) {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    if (
+      "tokenHash" in stored && typeof stored.tokenHash === "string" && stored.tokenHash !== validation.tokenHash
+    ) {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    const session: AccessSession = {
+      token: validation.token,
+      tokenHash: validation.tokenHash,
+      issuedAt: validation.issuedAt,
+      expiresAt: validation.expiresAt,
+    };
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    if (!getStoredRedeemedTokens().includes(session.tokenHash)) {
+      const current = getStoredRedeemedTokens();
+      localStorage.setItem(REDEEMED_STORAGE_KEY, JSON.stringify([...current.slice(-999), session.tokenHash]));
+    }
+    return session;
+  } catch {
+    try {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch {
+      // Storage may be disabled; return to the access screen.
+    }
+    return null;
+  }
+}
+
+export async function redeemAccessToken(input: string): Promise<TokenValidation> {
+  const validation = await validateAccessToken(input);
+  if (!validation.ok) return validation;
+  if (getStoredRedeemedTokens().includes(validation.tokenHash)) return { ok: false, reason: "used" };
+  if (!markRedeemed(validation.tokenHash)) return { ok: false, reason: "storage" };
+  try {
+    const session: AccessSession = {
+      token: validation.token,
+      tokenHash: validation.tokenHash,
+      issuedAt: validation.issuedAt,
+      expiresAt: validation.expiresAt,
+    };
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    return validation;
+  } catch {
+    return { ok: false, reason: "storage" };
+  }
+}
+
+export function logoutAccessSession(): void {
+  try {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // The access gate remains locked in memory even if local storage is unavailable.
+  }
+}

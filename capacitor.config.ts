@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: "BD Studios",
   webDir: "out",
   android: {
-    backgroundColor: "#17052f",
+    backgroundColor: "#05091f",
   },
 };
 

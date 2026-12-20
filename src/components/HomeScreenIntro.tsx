@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Settings } from "lucide-react";
+import { ArrowRight, LogOut, Settings } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import { useLanguage } from "./LanguageProvider";
+import { useAccessAuth } from "./AccessGate";
 import { APP_VERSION } from "@/lib/appInfo";
 
 export default function HomeScreenIntro() {
   const { text } = useLanguage();
+  const { logout } = useAccessAuth();
 
   return (
     <div className="bd-home-shell">
@@ -19,9 +21,14 @@ export default function HomeScreenIntro() {
             <span>APPS <small>v{APP_VERSION}</small></span>
           </span>
         </div>
-        <Link href="/setting" className="bd-home-settings" aria-label={text("Pengaturan", "Settings")} title={text("Pengaturan", "Settings")}>
-          <Settings size={21} aria-hidden="true" />
-        </Link>
+        <div className="bd-home-header-actions">
+          <Link href="/setting" className="bd-home-settings" aria-label={text("Pengaturan", "Settings")} title={text("Pengaturan", "Settings")}>
+            <Settings size={21} aria-hidden="true" />
+          </Link>
+          <button type="button" className="bd-home-settings bd-home-exit" onClick={logout} aria-label={text("Keluar", "Log out")} title={text("Keluar", "Log out")}>
+            <LogOut size={19} aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       <main className="bd-home-simple" aria-labelledby="home-title">

@@ -53,6 +53,7 @@ import {
   Combine,
   House,
   ArrowLeft,
+  LogOut,
   Image as ImageIcon,
   ShieldCheck,
   Stamp,
@@ -79,6 +80,7 @@ import EditorToolDock, { type EditorToolLabel, type PanelTarget } from "./Editor
 import EditorTimeline from "./EditorTimeline";
 import { createDefaultTextOverlay } from "@/lib/text-overlay";
 import { useLanguage } from "./LanguageProvider";
+import { useAccessAuth } from "./AccessGate";
 
 /**
  * Collapsible tool section. The panel animates open and closed through grid
@@ -263,6 +265,7 @@ function qualityLabel(crf: number, text: (id: string, english: string) => string
 
 export default function VideoEditor() {
   const { text } = useLanguage();
+  const { logout } = useAccessAuth();
   const {
     file,
     backgroundImageFile,
@@ -776,6 +779,10 @@ export default function VideoEditor() {
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
           <h1 className="text-base font-semibold sm:text-lg">{text("Ruang Editor", "Editor Workspace")}</h1>
+          <button type="button" onClick={logout} className="btn btn-ghost btn-sm" aria-label={text("Keluar", "Log out")} title={text("Keluar", "Log out")}>
+            <LogOut size={16} aria-hidden="true" />
+            <span className="hidden sm:inline">{text("Keluar", "Log out")}</span>
+          </button>
           <button
             type="button"
             onClick={() => setScreen("export")}

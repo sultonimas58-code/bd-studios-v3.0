@@ -8,7 +8,7 @@ APK BD Studios memakai pola yang sama dengan BD Cut 2: aplikasi web Next.js di-*
 | --- | --- |
 | Nama aplikasi | BD Studios |
 | Application ID | `com.bdstudios.app` |
-| Versi | `3.9.9` (versionCode 50) |
+| Versi | `4.0.0` (versionCode 51) |
 | minSdk | 24 (Android 7.0) |
 | compileSdk / targetSdk | 36 |
 | Web directory | `out/` |
@@ -34,6 +34,8 @@ yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
 
 ## Build sekali jalan
 
+Public key pasangan generator sudah dibundel sebagai fallback di aplikasi. Build tidak memerlukan `.env` atau input key. Jangan pernah memakai atau menyalin private key generator ke build web/APK atau repository aplikasi. `.env.example` hanya memuat public key opsional yang sama bila ingin override eksplisit.
+
 ```bash
 npm ci
 npm run android:apk
@@ -50,6 +52,8 @@ Hasil build:
 ```text
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Untuk rilis v4.0.0, salinan APK debug didistribusikan sebagai `releases/BD-Studios-v4.0.0-debug.apk`.
 
 Langkah manual yang setara:
 
