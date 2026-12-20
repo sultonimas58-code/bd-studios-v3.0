@@ -1,4 +1,4 @@
-# Deploying BD Cut 3
+# Deploying BD Studios Apps
 
 BD Cut 3 is a static Next.js site: `npm ci && npm run build` exports it to `out/`
 (`output: "export"` in `next.config.ts`). There is no application server to run.
@@ -80,6 +80,7 @@ Optional environment variables (Site settings → Environment variables):
 | Variable | Purpose |
 |---|---|
 | `NEXT_PUBLIC_SITE_URL` | Optional canonical origin for Open Graph/Twitter metadata; when unset, the Vercel deployment URL is used |
+| `NEXT_PUBLIC_TOKEN_SIGNING_PUBLIC_KEY` | Optional Ed25519 public PEM override. The matching BD Studios v4 public key is bundled as a fallback, so token login works without this variable. Public key may be bundled; never use the private key here. |
 | `NEXT_PUBLIC_DATADOG_APPLICATION_ID`, `NEXT_PUBLIC_DATADOG_CLIENT_TOKEN` | Datadog RUM. Leave unset for no telemetry. See [DATADOG.md](DATADOG.md) |
 | `NEXT_PUBLIC_DATADOG_ENV` | Override the telemetry environment, or `off` |
 

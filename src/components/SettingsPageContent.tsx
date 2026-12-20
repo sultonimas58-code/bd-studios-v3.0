@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Globe2, Instagram, Moon, ShieldCheck, Sun, WandSparkles } from "lucide-react";
+import { ArrowLeft, Globe2, Instagram, LogOut, Moon, ShieldCheck, Sun, WandSparkles } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useTheme } from "@/components/ThemeProvider";
+import { useAccessAuth } from "@/components/AccessGate";
 import {
   APP_COPYRIGHT,
   APP_VERSION,
@@ -16,6 +17,7 @@ import {
 export default function SettingsPageContent() {
   const { language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
+  const { logout } = useAccessAuth();
   const en = language === "en";
 
   return (
@@ -124,6 +126,9 @@ export default function SettingsPageContent() {
           </div>
           <p className="bd-version-note">BD Studios Blitar · v{APP_VERSION}</p>
           <p className="bd-copyright-note">{APP_COPYRIGHT}</p>
+          <button type="button" className="bd-settings-logout" onClick={logout}>
+            <LogOut size={17} aria-hidden="true" /> {en ? "Log out" : "Keluar"}
+          </button>
         </div>
       </section>
     </div>

@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 LOGO = ROOT / "public" / "brand" / "bd-studios-official.png"
 RES = ROOT / "android" / "app" / "src" / "main" / "res"
-BACKGROUND = (23, 5, 47)
+BACKGROUND = (5, 9, 31)
 
 LEGACY_SIZES = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 FOREGROUND_SIZES = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}

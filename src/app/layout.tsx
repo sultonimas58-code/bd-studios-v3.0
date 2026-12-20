@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { AppHeaderProvider } from "@/components/AppHeader";
 import ScrollToTop from "@/components/ScrollToTop";
+import AccessGate from "@/components/AccessGate";
 import "./globals.css";
 
 const configuredSiteUrl =
@@ -18,19 +19,19 @@ const metadataBase = new URL(/^https?:\/\//i.test(configuredSiteUrl) ? configure
 
 export const metadata: Metadata = {
   metadataBase,
-  title: "BD Cut 3 — Video Editor",
-  description: "Editor video BD Cut 3: susun, edit, jernihkan, dan ekspor media langsung di perangkat.",
+  title: "BD Studios Apps — Editor Video",
+  description: "BD Studios Apps: susun, edit, jernihkan, dan ekspor media langsung di perangkat.",
   keywords: ["BD Cut 3", "video editor", "editor video lokal", "BD Studios Blitar"],
   authors: [{ name: "Bang D'Jack (Muhammad Zakaria Sultoni)" }],
   openGraph: {
-    title: "BD Cut 3 — Video Editor",
+    title: "BD Studios Apps — Editor Video",
     description: "Editor video lokal BD Studios Blitar. File diproses di perangkat dan tidak disimpan di server.",
     type: "website",
     images: ["/brand/bd-studios-logo.png"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "BD Cut 3 — Video Editor",
+    title: "BD Studios Apps — Editor Video",
     description: "Editor video lokal BD Studios Blitar.",
     images: ["/brand/bd-studios-logo.png"],
   },
@@ -74,7 +75,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <AppHeaderProvider>
               <ErrorBoundary>
                 <main id="main-content" tabIndex={-1}>
-                  {children}
+                  <AccessGate>{children}</AccessGate>
                 </main>
                 <ScrollToTop />
               </ErrorBoundary>
