@@ -7,7 +7,7 @@ import BrandLogo from "@/components/BrandLogo";
 import { APP_VERSION } from "@/lib/appInfo";
 import { logoutAccessSession, redeemAccessToken, restoreAccessSession, type AccessSession } from "@/lib/accessToken";
 
-const WHATSAPP_URL = "https://wa.me/6289607895115?text=Halo%2C%20saya%20ingin%20meminta%20token%20akses%20BD%20Studios.";
+const TELEGRAM_URL = "https://t.me/bangdjack";
 
 type AccessContextValue = { logout: () => void };
 const AccessContext = createContext<AccessContextValue | null>(null);
@@ -24,10 +24,10 @@ function isPublicPage(pathname: string): boolean {
 
 function formatReason(reason: string): string {
   switch (reason) {
-    case "expired": return "Token sudah kedaluwarsa. Minta token baru melalui WhatsApp.";
+    case "expired": return "Token akses di perangkat ini sudah tidak berlaku. Hubungi Developer Aplikasi melalui Telegram untuk meminta token baru.";
     case "future": return "Tanggal token belum berlaku. Periksa tanggal dan waktu perangkat.";
-    case "used": return "Token ini sudah pernah dipakai. Minta token baru melalui WhatsApp.";
-    case "unconfigured": return "Verifikasi token belum dikonfigurasi. Hubungi admin aplikasi.";
+    case "used": return "Token ini sudah ditandai pernah digunakan di perangkat ini. Hubungi Developer Aplikasi melalui Telegram jika perlu token baru.";
+    case "unconfigured": return "Verifikasi token belum dikonfigurasi. Hubungi Developer Aplikasi melalui Telegram.";
     case "unsupported": return "Perangkat ini tidak mendukung verifikasi tanda tangan Ed25519.";
     case "storage": return "Sesi tidak bisa disimpan. Aktifkan penyimpanan situs lalu coba lagi.";
     default: return "Token tidak valid. Periksa token lalu coba lagi.";
@@ -132,21 +132,21 @@ export default function AccessGate({ children }: { children: ReactNode }) {
             aria-describedby={error ? "access-error" : "access-expiry-note"}
           />
           {error && <p className="bd-access-error" id="access-error" role="alert">{error}</p>}
-          {!error && expiredNotice && <p className="bd-access-error" role="status">Masa berlaku token 3 hari telah habis. Silakan minta token baru.</p>}
+          {!error && expiredNotice && <p className="bd-access-error" role="status">Token akses di perangkat ini sudah tidak berlaku. Hubungi Developer Aplikasi melalui Telegram untuk meminta token baru.</p>}
           <button className="bd-access-primary" type="submit" disabled={busy || !token.trim()}>
             <LogIn size={18} aria-hidden="true" /> {busy ? "Memeriksa…" : "Masuk"} <ArrowRight size={18} aria-hidden="true" />
           </button>
         </form>
 
         <div className="bd-access-divider"><span>belum punya token?</span></div>
-        <a className="bd-access-register" href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
+        <a className="bd-access-register" href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
           <MessageCircle size={19} aria-hidden="true" />
-          <span><strong>Daftar</strong><small>Hubungi WhatsApp 089607895115 untuk meminta token</small></span>
+          <span><strong>Daftar</strong><small>Hubungi Developer Aplikasi melalui Telegram untuk meminta token</small></span>
           <ArrowRight size={18} aria-hidden="true" />
         </a>
 
         <p className="bd-access-footnote" id="access-expiry-note">
-          <ShieldCheck size={15} aria-hidden="true" /> Token berlaku 3 hari sejak dibuat. Keluar atau menghapus data aplikasi akan mengakhiri sesi.
+          <ShieldCheck size={15} aria-hidden="true" /> Token sekali pakai di perangkat ini; catatan pemakaian tersimpan secara lokal. Keluar atau menghapus data aplikasi akan mengakhiri sesi. Untuk bantuan, hubungi Developer Aplikasi melalui Telegram.
         </p>
       </div>
       <p className="bd-access-copyright">© 2026 BD Studios Blitar</p>
