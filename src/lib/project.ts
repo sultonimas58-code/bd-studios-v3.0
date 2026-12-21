@@ -17,6 +17,7 @@ import { clampCrop, isValidCrop } from "./crop";
 import { normalizeBackgroundColor, OUTPUT_FORMATS, RECIPE_VERSION, type OverlayPosition, type TextOverlay } from "./types";
 import type { EditState, ImageOverlaySettings } from "./editHistory";
 import { resolveWatermark } from "./watermark";
+import { normalizeAiLayers } from "./ai/aiLayers";
 
 export const PROJECT_FORMAT = "reframe-project";
 export const PROJECT_SCHEMA_VERSION = 1;
@@ -222,6 +223,7 @@ function parseRecipe(raw: unknown): EditState["recipe"] {
       };
     })(),
     ...(crop ? { crop } : {}),
+    aiLayers: normalizeAiLayers(raw.aiLayers),
     version: RECIPE_VERSION,
   };
 }

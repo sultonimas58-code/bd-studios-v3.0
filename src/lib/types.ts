@@ -1,5 +1,6 @@
 import { isValidCrop, type CropRect } from "./crop";
 import { isWithin1080p } from "./presets";
+import type { AiLayer } from "./ai/aiLayers";
 
 export const RECIPE_VERSION = 1;
 
@@ -101,6 +102,8 @@ export interface EditRecipe {
   watermarkPosition?: string;
   /** Distance from the frame edge as a percentage of the frame. */
   watermarkMargin?: number;
+  /** Non-destructive local AI layers; media bytes are never stored here. */
+  aiLayers: AiLayer[];
   version: number;
 }
 

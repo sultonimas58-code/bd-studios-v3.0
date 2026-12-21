@@ -37,5 +37,6 @@ export const DEFAULT_RECIPE: EditRecipe = {
   watermarkOpacity: 65,
   watermarkPosition: "top-left",
   watermarkMargin: 2,
+  aiLayers: [],
   version: RECIPE_VERSION,
 };

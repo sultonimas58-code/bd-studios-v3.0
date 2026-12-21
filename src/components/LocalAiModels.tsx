@@ -4,6 +4,7 @@ import { CheckCircle2, Cpu, LoaderCircle, ShieldCheck, XCircle } from "lucide-re
 import { useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { loadLocalModel, LOCAL_MODEL_ASSETS, type LocalModelId } from "@/lib/ai/localModels";
+import { getAiLayerDescription, type AiLayerKind } from "@/lib/ai/aiLayers";
 
 interface ModelState {
   status: "idle" | "loading" | "ready" | "error";
@@ -49,11 +50,13 @@ export default function LocalAiModels() {
       <div className="bd-local-ai-list">
         {LOCAL_MODEL_ASSETS.map((model) => {
           const state = states[model.id] ?? { status: "idle" as const };
+          const description = getAiLayerDescription(model.id as AiLayerKind);
           return (
             <div className="bd-local-ai-row" key={model.id}>
               <div className="bd-local-ai-copy">
                 <strong>{model.name}</strong>
-                <span>{en ? model.purpose : model.purpose}</span>
+                <span>{en ? description.function : description.function}</span>
+                <span>{en ? `Result: ${description.result}` : `Hasil: ${description.result}`}</span>
                 <small>{model.size} · {model.license}</small>
               </div>
               <div className="bd-local-ai-action">
