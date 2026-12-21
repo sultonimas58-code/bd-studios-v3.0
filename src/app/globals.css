@@ -1830,3 +1830,22 @@ html:not(.dark) .bd-home-simple { background: transparent; }
   .bd-access-card { border-radius: 23px; padding: 25px 21px; }
   .bd-access-brand { margin-bottom: 14px; }
 }
+
+/* Embedded ONNX model inventory. Models are shipped in public/models and loaded lazily. */
+.bd-local-ai { margin-top: 24px; border: 1px solid var(--border); border-radius: 16px; padding: 16px; background: var(--surface-2); }
+.bd-local-ai .bd-about-detail { margin: 0 0 14px; padding: 0; border: 0; background: transparent; }
+.bd-local-ai-list { display: grid; gap: 8px; }
+.bd-local-ai-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.bd-local-ai-copy { min-width: 0; display: grid; gap: 2px; }
+.bd-local-ai-copy strong { color: var(--text); font-size: 13px; }
+.bd-local-ai-copy span, .bd-local-ai-copy small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.bd-local-ai-action { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.bd-local-ai-ok { color: #159447; }
+.bd-local-ai-error { color: #c83b46; }
+.bd-local-ai-spin { color: var(--accent); animation: bd-local-ai-spin 0.9s linear infinite; }
+.bd-local-ai-note { display: flex; align-items: flex-start; gap: 7px; margin: 14px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+@keyframes bd-local-ai-spin { to { transform: rotate(360deg); } }
+@media (max-width: 560px) {
+  .bd-local-ai-row { align-items: flex-start; }
+  .bd-local-ai-action { flex-direction: column; }
+}

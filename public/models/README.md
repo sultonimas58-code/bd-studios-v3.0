@@ -1,13 +1,28 @@
-# Real-ESRGAN general x4v3 model
+# Aset model ONNX lokal BD Studios
 
-`realesr-general-x4v3.onnx` is a clean ONNX export of the official Real-ESRGAN `realesr-general-x4v3` weights. The model is loaded from this same-origin path only when `enhanceImageData()` is called.
+Semua model di direktori ini ditanam langsung ke static export Next.js dan APK Capacitor. Aplikasi hanya memuat berkas same-origin dari `/models/`; tidak ada URL CDN dan tidak ada unduhan model saat runtime.
 
-The ONNX export was published by CoderViking at Hugging Face commit `c6a971706797c7502945a2b4c4274fce4900d4ab`. Its model card documents opset 17, dynamic image dimensions, RGB NCHW float32 input normalized to `[0, 1]`, and output at 4× resolution. The documented graph operations are standard ONNX operations supported by ONNX Runtime Web WASM.
+## Model yang dibundel
 
-- Model card and reproducible export: https://huggingface.co/CoderViking/realesr-general-x4v3-onnx/tree/c6a971706797c7502945a2b4c4274fce4900d4ab
-- Original project and weights: https://github.com/xinntao/Real-ESRGAN/tree/v0.2.5.0
-- Model file SHA-256: `1940a93ee08283a0a7286183186357b1688fe9fa8ede74604b424586aaddf112`
-- Source weights SHA-256: `8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292`
-- License: BSD 3-Clause; see [REAL-ESRGAN-LICENSE.txt](./REAL-ESRGAN-LICENSE.txt).
+| Fitur | Berkas | Lisensi | Ukuran |
+| --- | --- | --- | ---: |
+| Deteksi objek | `yolo/yolov8n.onnx` | AGPL-3.0 (Ultralytics) | 12,9 MB |
+| Estimasi pose | `pose/yolov8n-pose.onnx` | AGPL-3.0 (Ultralytics) | 12,9 MB |
+| Segmentasi manusia / matting | `modnet/modnet-quantized.onnx` | Apache-2.0 | 6,6 MB |
+| Interpolasi frame | `rife/RIFE_fp32.onnx` | MIT | 20,6 MB |
+| Deteksi wajah untuk tracking | `face/face_detection_yunet_2023mar.onnx` | MIT | 227 KB |
+| Whisper tiny encoder | `whisper/encoder_model_quantized.onnx` | MIT | 9,7 MB |
+| Whisper tiny decoder | `whisper/decoder_model_quantized.onnx` | MIT | 30 MB |
+| Peningkatan detail yang sudah ada | `realesr-general-x4v3.onnx` | BSD-3-Clause | 4,8 MB |
 
-The adapter uses 128-pixel core tiles with 16-pixel context. Output defaults to the input dimensions; optional 2× or 4× output is available for small frames. The model processes one frame at a time and is not a temporal video-restoration model.
+Panel **Pengaturan → Model AI lokal** menjalankan pemeriksaan pemuatan ONNX untuk setiap aset. Pemuatan bersifat lazy supaya halaman awal dan editor tidak langsung memakan memori. Whisper sudah dipaketkan sebagai encoder dan decoder, tetapi tokenizer serta decoder loop belum diaktifkan pada UI subtitle; RIFE, YOLO, pose, MODNet, dan YuNet tersedia sebagai sesi ONNX lokal untuk adapter pemrosesan berikutnya.
+
+## Provenance
+
+- YOLOv8n dan YOLOv8n-Pose: [Ultralytics assets v8.4.0](https://github.com/ultralytics/assets/releases/tag/v8.4.0).
+- MODNet quantized dan Whisper tiny quantized: [Xenova/modnet](https://huggingface.co/Xenova/modnet) dan [Xenova/whisper-tiny](https://huggingface.co/Xenova/whisper-tiny).
+- RIFE FP32: [FuryTMP/RIFE_fp32](https://huggingface.co/FuryTMP/RIFE_fp32).
+- YuNet: [OpenCV Zoo face_detection_yunet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet).
+- Real-ESRGAN: catatan provenance ada di [REAL-ESRGAN-LICENSE.txt](./REAL-ESRGAN-LICENSE.txt) dan dokumentasi [AI_ENGINE](../../docs/AI_ENGINE.md).
+
+Checksum SHA-256 seluruh berkas tersedia di [`SHA256SUMS.txt`](./SHA256SUMS.txt). Jangan mengganti model tanpa memperbarui checksum, provenance, lisensi, dan adapter input/output yang sesuai.

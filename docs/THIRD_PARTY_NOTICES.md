@@ -17,3 +17,15 @@ ONNX model files are separate assets with their own source and license terms. Re
 ## Technical reference
 
 Braincut by Braian PLAKU ([source repository](https://github.com/swimmingbrain/braincut), MIT) was reviewed as a technical reference for reverse playback, transforms, animation, and background composition. BD Cut 3 uses its own FFmpeg.wasm export path; no Braincut application, assets, or substantial source code are bundled here.
+
+## Bundled local ONNX models (BD Studios v4.1.0)
+
+The following model files are embedded under `public/models/` and are loaded only from the application origin:
+
+- **YOLOv8n** and **YOLOv8n-Pose** from Ultralytics assets v8.4.0. License: AGPL-3.0. Source: https://github.com/ultralytics/assets/releases/tag/v8.4.0
+- **MODNet quantized** from Xenova/modnet. License: Apache-2.0. Source: https://huggingface.co/Xenova/modnet
+- **Whisper tiny quantized encoder/decoder** from Xenova/whisper-tiny. License: MIT. Source: https://huggingface.co/Xenova/whisper-tiny
+- **RIFE FP32** from FuryTMP/RIFE_fp32. License: MIT. Source: https://huggingface.co/FuryTMP/RIFE_fp32
+- **YuNet face detector** from OpenCV Zoo. License: MIT. Source: https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+
+See `public/models/README.md` and `public/models/SHA256SUMS.txt` for the model inventory, provenance, and checksums.

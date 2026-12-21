@@ -5,6 +5,7 @@ import { ArrowLeft, Globe2, Instagram, LogOut, Moon, ShieldCheck, Sun, WandSpark
 import { useLanguage } from "@/components/LanguageProvider";
 import { useTheme } from "@/components/ThemeProvider";
 import { useAccessAuth } from "@/components/AccessGate";
+import LocalAiModels from "@/components/LocalAiModels";
 import {
   APP_COPYRIGHT,
   APP_VERSION,
@@ -87,6 +88,8 @@ export default function SettingsPageContent() {
               </p>
             </div>
           </div>
+
+          <LocalAiModels />
 
           <div className="bd-about-detail">
             <ShieldCheck size={20} aria-hidden="true" />
