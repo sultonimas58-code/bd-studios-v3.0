@@ -2,6 +2,7 @@
 
 import {
   ArrowLeftRight,
+  BrainCircuit,
   Captions,
   Crop,
   Image,
@@ -30,6 +31,7 @@ export const EDITOR_TOOL_ORDER = [
   "Overlay",
   "Kecepatan",
   "Subtitle",
+  "AI Lokal",
   "Rasio",
   "Latar belakang",
   "Volume",
@@ -47,6 +49,7 @@ export type PanelTarget =
   | "watermark"
   | "overlay"
   | "subtitle"
+  | "ai"
   | "resize"
   | "crop"
   | "animation"
@@ -70,6 +73,7 @@ const TOOLS: Tool[] = [
   { label: "Overlay", icon: Layers, target: "overlay" },
   { label: "Kecepatan", icon: Gauge, target: "audio" },
   { label: "Subtitle", icon: Captions, target: "subtitle" },
+  { label: "AI Lokal", icon: BrainCircuit, target: "ai" },
   { label: "Rasio", icon: Ratio, target: "resize" },
   { label: "Latar belakang", icon: Image, target: "background" },
   { label: "Volume", icon: Volume2, target: "audio" },
@@ -89,6 +93,7 @@ const TOOL_ENGLISH: Record<EditorToolLabel, string> = {
   Overlay: "Overlay",
   Kecepatan: "Speed",
   Subtitle: "Subtitles",
+  "AI Lokal": "Local AI",
   Rasio: "Aspect ratio",
   "Latar belakang": "Background",
   Volume: "Volume",

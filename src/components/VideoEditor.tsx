@@ -64,6 +64,7 @@ import {
   Pause,
   Minimize2,
   Maximize2,
+  BrainCircuit,
 } from "lucide-react";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import HistoryControls from "./HistoryControls";
@@ -78,6 +79,7 @@ import { useAppHeader } from "./AppHeader";
 import SubtitleControl from "./SubtitleControl";
 import EditorToolDock, { type EditorToolLabel, type PanelTarget } from "./EditorToolDock";
 import EditorTimeline from "./EditorTimeline";
+import AiEditorControl from "./AiEditorControl";
 import { createDefaultTextOverlay } from "@/lib/text-overlay";
 import { useLanguage } from "./LanguageProvider";
 import { useAccessAuth } from "./AccessGate";
@@ -364,6 +366,7 @@ export default function VideoEditor() {
     mirror: false,
     background: false,
     subtitle: false,
+    ai: false,
     join: false,
     batch: false,
     export: false,
@@ -439,6 +442,7 @@ export default function VideoEditor() {
       Overlay: "overlay",
       Kecepatan: "audio",
       Subtitle: "subtitle",
+      "AI Lokal": "ai",
       Rasio: "resize",
       "Latar belakang": "background",
       Volume: "audio",
@@ -1306,6 +1310,17 @@ export default function VideoEditor() {
                     onChange={updateRecipe}
                     outputHeight={resolveOutputSize(recipe).height}
                   />
+                </AccordionSection>
+
+                <AccordionSection
+                  id="ai"
+                  icon={<BrainCircuit size={15} />}
+                  title={text("AI Lokal", "Local AI")}
+                  summary={recipe.aiLayers?.length ? `${recipe.aiLayers.length} ${text("layer", "layers")}` : text("Siap diproses", "Ready to process")}
+                  isOpen={openSections.ai}
+                  onToggle={() => toggleSection("ai")}
+                >
+                  <AiEditorControl recipe={recipe} onChange={updateRecipe} />
                 </AccordionSection>
 
                 <AccordionSection
