@@ -16,6 +16,7 @@ interface Props {
 const VISION = new Set(["yolo", "pose", "face", "modnet"]);
 /** Longest side of the drawing surface; enough for a preview. */
 const MAX_SIDE = 960;
+const RIFE_MAX_SIDE = 480;
 
 function surface(width: number, height: number) {
   const canvas = document.createElement("canvas");
@@ -126,59 +127,50 @@ export default function AiPreviewLayer({ videoRef, layers, style }: Props) {
     const current: AiLayer[] = JSON.parse(key);
     const canvas = canvasRef.current;
     if (!canvas || current.length === 0) return;
+    const videoElement = videoRef.current;
     let stopped = false;
-    let timer = 0;
-    let shown = "";
     let previousFrame: ImageData | null = null;
-
-    const tick = async () => {
-      const video = videoRef.current;
-      let wait = 250;
-      if (video && video.readyState >= 2 && video.videoWidth) {
-        const stamp = `${video.currentSrc}|${video.currentTime.toFixed(2)}|${video.paused}`;
-        if (stamp !== shown) {
-          const began = performance.now();
-          try {
-            const scale = Math.min(1, MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
-            const frame = surface(Math.round(video.videoWidth * scale), Math.round(video.videoHeight * scale));
-            frame.context.drawImage(video, 0, 0, frame.canvas.width, frame.canvas.height);
-            const next = surface(frame.canvas.width, frame.canvas.height);
-            const rife = current.find((layer) => layer.kind === "rife");
-            if (rife && !previousFrame) next.context.drawImage(frame.canvas, 0, 0);
-            if (rife && previousFrame && previousFrame.width === frame.canvas.width && previousFrame.height === frame.canvas.height) {
-              const intermediate = await interpolateRife(previousFrame, frame.context.getImageData(0, 0, frame.canvas.width, frame.canvas.height));
-              next.context.globalAlpha = Number(rife.params.strength ?? 70) / 100;
-              next.context.drawImage(frame.canvas, 0, 0);
-              const intermediateCanvas = surface(intermediate.width, intermediate.height);
-              intermediateCanvas.context.putImageData(intermediate, 0, 0);
-              next.context.drawImage(intermediateCanvas.canvas, 0, 0, next.canvas.width, next.canvas.height);
-              next.context.globalAlpha = 1;
-            }
-            // Background replacement goes underneath the outlines.
-            for (const layer of [...current].filter((item) => item.kind !== "rife").sort((a, b) => Number(b.kind === "modnet") - Number(a.kind === "modnet"))) {
-              await drawLayer(layer, frame.canvas, next.context, video.paused);
-            }
-            if (stopped) return;
-            canvas.width = next.canvas.width;
-            canvas.height = next.canvas.height;
-            canvas.getContext("2d")!.drawImage(next.canvas, 0, 0);
-            previousFrame = frame.context.getImageData(0, 0, frame.canvas.width, frame.canvas.height);
-            shown = stamp;
-            setError("");
-          } catch (cause) {
-            setError(cause instanceof Error ? cause.message : String(cause));
-            wait = 3000;
-          }
-          // Leave the page room to play and respond on slower phones.
-          wait = Math.max(wait, (performance.now() - began) * 2);
-        }
+    const runOnce = async () => {
+      const video = videoElement;
+      if (!video || video.readyState < 2 || !video.videoWidth || stopped) return;
+      if (!video.paused) {
+        video.addEventListener("pause", runOnce, { once: true });
+        return;
       }
-      if (!stopped) timer = window.setTimeout(tick, wait);
+      try {
+        const hasRife = current.some((layer) => layer.kind === "rife");
+        const scale = Math.min(1, (hasRife ? RIFE_MAX_SIDE : MAX_SIDE) / Math.max(video.videoWidth, video.videoHeight));
+        const frame = surface(Math.round(video.videoWidth * scale), Math.round(video.videoHeight * scale));
+        frame.context.drawImage(video, 0, 0, frame.canvas.width, frame.canvas.height);
+        const next = surface(frame.canvas.width, frame.canvas.height);
+        const rife = current.find((layer) => layer.kind === "rife");
+        if (rife && !previousFrame) next.context.drawImage(frame.canvas, 0, 0);
+        if (rife && previousFrame && previousFrame.width === frame.canvas.width && previousFrame.height === frame.canvas.height) {
+          const intermediate = await interpolateRife(previousFrame, frame.context.getImageData(0, 0, frame.canvas.width, frame.canvas.height));
+          next.context.globalAlpha = Number(rife.params.strength ?? 70) / 100;
+          next.context.drawImage(frame.canvas, 0, 0);
+          const intermediateCanvas = surface(intermediate.width, intermediate.height);
+          intermediateCanvas.context.putImageData(intermediate, 0, 0);
+          next.context.drawImage(intermediateCanvas.canvas, 0, 0, next.canvas.width, next.canvas.height);
+          next.context.globalAlpha = 1;
+        }
+        for (const layer of [...current].filter((item) => item.kind !== "rife").sort((a, b) => Number(b.kind === "modnet") - Number(a.kind === "modnet"))) {
+          await drawLayer(layer, frame.canvas, next.context, video.paused);
+        }
+        if (stopped) return;
+        canvas.width = next.canvas.width;
+        canvas.height = next.canvas.height;
+        canvas.getContext("2d")!.drawImage(next.canvas, 0, 0);
+        previousFrame = frame.context.getImageData(0, 0, frame.canvas.width, frame.canvas.height);
+        setError("");
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
     };
-    void tick();
+    void runOnce();
     return () => {
       stopped = true;
-      window.clearTimeout(timer);
+      videoElement?.removeEventListener("pause", runOnce);
       canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
     };
   }, [key, videoRef]);

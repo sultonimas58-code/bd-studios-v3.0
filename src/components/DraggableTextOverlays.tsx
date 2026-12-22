@@ -6,6 +6,8 @@ import { getTextPixelPosition, getTextPercentPosition, isTextVisibleAt } from "@
 import { getFontFamily, ensureFontLoaded } from "@/utils/fontLoader";
 import { useLanguage } from "./LanguageProvider";
 
+const subtitleColor = (overlay: TextOverlay) => overlay.id.startsWith("sub-") ? "#ffffff" : overlay.color;
+
 interface DraggableTextOverlaysProps {
   recipe?: EditRecipe;
   containerWidth: number;
@@ -327,7 +329,7 @@ export default function DraggableTextOverlays({
               transform: "translate(-50%, -50%)",
               fontSize: `${fontSize}px`,
               opacity: visible ? 1 : 0.4,
-              color: overlay.color,
+              color: subtitleColor(overlay),
               fontFamily: getFontFamily(overlay.fontFamily),
               fontWeight:
                 overlay.fontWeight === "900"
@@ -357,7 +359,7 @@ export default function DraggableTextOverlays({
                 onInput={(e) => setEditText(e.currentTarget.textContent || "")}
                 className="outline-none bg-black/30 px-1 py-0.5 rounded"
                 style={{
-                  color: overlay.color,
+                  color: subtitleColor(overlay),
                   fontSize: `${fontSize}px`,
                   fontFamily: getFontFamily(overlay.fontFamily),
                   fontWeight:

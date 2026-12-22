@@ -130,7 +130,8 @@ export function buildTextFilter(
   // resolve and drawtext needs a font file: the worker writes the bundled one
   // (public/fonts) into FFmpeg's filesystem as TEXT_FONT_FILE. drawtext has
   // no weight option either; bold is drawn as a thin outline in the text colour.
-  let filter = `drawtext=fontfile=${fontFile}:text='${escapedText}':x=${pixelX}-text_w/2:y=${pixelY}-text_h/2:fontsize=${overlay.fontSize}:fontcolor=${overlay.color}@${opacity.toFixed(3)}`;
+  const color = overlay.id.startsWith("sub-") ? "#ffffff" : overlay.color;
+  let filter = `drawtext=fontfile=${fontFile}:text='${escapedText}':x=${pixelX}-text_w/2:y=${pixelY}-text_h/2:fontsize=${overlay.fontSize}:fontcolor=${color}@${opacity.toFixed(3)}`;
   const weightOutline = overlay.fontWeight === "900" ? Math.max(1, Math.round(overlay.fontSize / 18)) : overlay.fontWeight === "bold" ? Math.max(1, Math.round(overlay.fontSize / 28)) : 0;
   const outlineWidth = Math.max(weightOutline, Math.round(overlay.outlineWidth ?? 0));
   if (outlineWidth > 0) {

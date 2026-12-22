@@ -89,14 +89,14 @@ export function useSubtitles(
 
   const restyle = useCallback(
     (patch: Partial<SubtitleStyle>) => {
-      const next = { ...style, ...patch };
+      const next = { ...style, ...patch, color: "#ffffff" };
       setStyle(next);
       const overlays = latest.current.textOverlays;
       if (!overlays.some(isSubtitle)) return;
       const fontSize = subtitleFontSize(next, size.width, size.height);
       updateRecipe({
         textOverlays: overlays.map((overlay) =>
-          isSubtitle(overlay) ? { ...overlay, color: next.color, y: next.y, fontSize } : overlay
+          isSubtitle(overlay) ? { ...overlay, color: "#ffffff", y: next.y, fontSize } : overlay
         ),
       });
     },
