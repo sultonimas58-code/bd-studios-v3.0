@@ -1,6 +1,6 @@
 {
   "name": "bd-cut-3-web",
-  "version": "4.1.1",
+  "version": "4.1.2",
   "private": true,
   "packageManager": "npm@10.9.9",
   "engines": {
@@ -26,6 +26,8 @@
     "@datadog/browser-rum-react": "^7.10.0",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
+    "@noble/curves": "1.8.1",
+    "@noble/hashes": "1.8.0",
     "clsx": "^2.1.1",
     "focus-trap-react": "^12.0.1",
     "jszip": "^3.10.1",

@@ -2,14 +2,13 @@
 
 Folder ini menyimpan metadata rilis APK. Binary APK tidak disimpan di Git karena ukuran file debug melebihi batas 100 MB GitHub.
 
-## BD Studios v4.1.1
+## BD Studios v4.1.2
 
 - Varian: debug APK untuk instalasi langsung pada perangkat Android
 - Application ID: `com.bdstudios.app`
-- Version code: `54`
-- Ukuran build lokal: `141611028` bytes
-- SHA-256: lihat [`BD-Studios-v4.1.1-debug.sha256`](./BD-Studios-v4.1.1-debug.sha256)
-- Binary: dibuat dari source terbaru yang sudah memuat menu **AI Lokal**, bukan file yang di-commit
+- Version code: `55`
+- Ukuran build lokal dan SHA-256: isi setelah APK v4.1.2 dibangun
+- Binary: dibuat dari source terbaru; file APK tidak di-commit
 
 ## BD Studios v4.1.0
 
@@ -45,8 +44,8 @@ android/app/build/outputs/apk/debug/app-debug.apk
 Untuk membuat salinan bernama rilis:
 
 ```bash
-cp android/app/build/outputs/apk/debug/app-debug.apk releases/BD-Studios-v4.1.1-debug.apk
-sha256sum releases/BD-Studios-v4.1.1-debug.apk
+cp android/app/build/outputs/apk/debug/app-debug.apk releases/BD-Studios-v4.1.2-debug.apk
+sha256sum releases/BD-Studios-v4.1.2-debug.apk
 ```
 
 Jangan commit binary APK debug ke GitHub. Upload APK secara terpisah ke halaman GitHub Releases, penyimpanan distribusi, atau bagikan langsung ke perangkat uji. Aset ONNX tetap disimpan di `public/models/` dan otomatis ikut masuk ke web export serta APK saat build.

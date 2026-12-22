@@ -1,9 +1,13 @@
+import { ed25519 } from "@noble/curves/ed25519";
+import { sha256 } from "@noble/hashes/sha256";
+
 export const TOKEN_TTL_SECONDS = 72 * 60 * 60;
 const SESSION_STORAGE_KEY = "bd-studios-access-session-v1";
 const REDEEMED_STORAGE_KEY = "bd-studios-redeemed-tokens-v1";
 const CORE_LENGTH = 51;
 const SIGNATURE_HEX_LENGTH = 128;
 const DEFAULT_TOKEN_SIGNING_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAYAxQ4dYJfm46ofZc+DEZgRdDw3tZ94sUW5YdXvKfpDk=\n-----END PUBLIC KEY-----";
+const ED25519_SPKI_PREFIX = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
 
 export type TokenValidation =
   | { ok: true; token: string; issuedAt: number; expiresAt: number; tokenHash: string }
@@ -44,6 +48,14 @@ function readPublicKeyDer(): Uint8Array | null {
   }
 }
 
+function readRawEd25519PublicKey(publicKeyDer: Uint8Array): Uint8Array | null {
+  if (
+    publicKeyDer.length !== ED25519_SPKI_PREFIX.length + 32 ||
+    !ED25519_SPKI_PREFIX.every((byte, index) => publicKeyDer[index] === byte)
+  ) return null;
+  return publicKeyDer.slice(ED25519_SPKI_PREFIX.length);
+}
+
 function getStoredRedeemedTokens(): string[] {
   try {
     const value = localStorage.getItem(REDEEMED_STORAGE_KEY);
@@ -66,8 +78,8 @@ function markRedeemed(tokenHash: string): boolean {
 }
 
 async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const digest = sha256(new TextEncoder().encode(value));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export async function validateAccessToken(input: string, nowMs = Date.now()): Promise<TokenValidation> {
@@ -81,28 +93,40 @@ export async function validateAccessToken(input: string, nowMs = Date.now()): Pr
 
   const publicKeyDer = readPublicKeyDer();
   if (!publicKeyDer) return { ok: false, reason: "unconfigured" };
-  if (!globalThis.crypto?.subtle) return { ok: false, reason: "unsupported" };
+  const rawPublicKey = readRawEd25519PublicKey(publicKeyDer);
+  if (!rawPublicKey) return { ok: false, reason: "unconfigured" };
 
+  const signatureBytes = hexToBytes(signatureHex);
+  const message = new TextEncoder().encode(core);
+  let signatureIsValid: boolean;
   try {
-    const publicKeyData = Uint8Array.from(publicKeyDer).buffer as ArrayBuffer;
-    const signatureData = Uint8Array.from(hexToBytes(signatureHex)).buffer as ArrayBuffer;
-    const publicKey = await crypto.subtle.importKey(
-      "spki",
-      publicKeyData,
-      { name: "Ed25519" },
-      false,
-      ["verify"],
-    );
-    const signatureIsValid = await crypto.subtle.verify(
-      { name: "Ed25519" },
-      publicKey,
-      signatureData,
-      new TextEncoder().encode(core),
-    );
-    if (!signatureIsValid) return { ok: false, reason: "invalid" };
+    if (globalThis.crypto?.subtle) {
+      try {
+        const publicKeyData = Uint8Array.from(publicKeyDer).buffer as ArrayBuffer;
+        const signatureData = Uint8Array.from(signatureBytes).buffer as ArrayBuffer;
+        const publicKey = await globalThis.crypto.subtle.importKey(
+          "spki",
+          publicKeyData,
+          { name: "Ed25519" },
+          false,
+          ["verify"],
+        );
+        signatureIsValid = await globalThis.crypto.subtle.verify(
+          { name: "Ed25519" },
+          publicKey,
+          signatureData,
+          message,
+        );
+      } catch {
+        signatureIsValid = ed25519.verify(signatureBytes, message, rawPublicKey);
+      }
+    } else {
+      signatureIsValid = ed25519.verify(signatureBytes, message, rawPublicKey);
+    }
   } catch {
     return { ok: false, reason: "unsupported" };
   }
+  if (!signatureIsValid) return { ok: false, reason: "invalid" };
 
   const timestamps = core.slice(-14);
   if (!/^[0-9A-Z]{14}$/.test(timestamps)) return { ok: false, reason: "invalid" };
