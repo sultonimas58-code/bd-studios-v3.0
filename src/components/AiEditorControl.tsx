@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, ChevronLeft, Film, PersonStanding, ScanFace, ScanSearch, Scissors, Sparkles } from "lucide-react";
+import { Captions, ChevronLeft, PersonStanding, ScanFace, ScanSearch, Scissors, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { createAiLayer, AI_LAYER_DESCRIPTIONS, type AiLayer, type AiLayerKind } from "@/lib/ai/aiLayers";
@@ -13,17 +13,18 @@ interface Props {
   subtitles: ReactNode;
 }
 
-const ICONS: Record<AiLayerKind, typeof Captions> = {
+const ICONS: Record<Exclude<AiLayerKind, "rife">, typeof Captions> = {
   whisper: Captions,
   face: ScanFace,
   yolo: ScanSearch,
   pose: PersonStanding,
   modnet: Scissors,
   realesrgan: Sparkles,
-  rife: Film,
 };
 
-const ORDER: AiLayerKind[] = ["whisper", "face", "yolo", "pose", "modnet", "realesrgan", "rife"];
+// Only expose engines that are bundled and executable in this web/APK build.
+// RIFE remains intentionally hidden until its model and export path ship.
+const ORDER: Array<Exclude<AiLayerKind, "rife">> = ["whisper", "face", "yolo", "pose", "modnet", "realesrgan"];
 
 /** One menu per AI tool, each with its own settings underneath. */
 export default function AiEditorControl({ recipe, onChange, subtitles }: Props) {
@@ -71,10 +72,6 @@ export default function AiEditorControl({ recipe, onChange, subtitles }: Props) 
           <input type="checkbox" checked={recipe.upscaleEnhancement} onChange={(e) => onChange({ upscaleEnhancement: e.target.checked, ...(e.target.checked ? { sharpness: 0 } : {}) })} />
           {text("Pakai kejernihan AI saat ekspor (hasil terlihat pada video hasil ekspor, bukan di preview)", "Use AI clarity on export (visible in the exported video, not in the preview)")}
         </label>
-      )}
-
-      {open === "rife" && (
-        <p className="callout text-xs">{text("Belum tersedia: interpolasi frame belum bisa dijalankan di versi ini.", "Not available yet: frame interpolation can't run in this version.")}</p>
       )}
 
       {vision && (
