@@ -1,7 +1,7 @@
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */
 "use client";
 
-import { useEffect, useRef, useState, useCallback, RefObject } from "react";
+import { useEffect, useRef, useState, useCallback, RefObject, type CSSProperties } from "react";
 import { EditRecipe, TextOverlay, TimelineTrack, MultiTrackEditorState, OverlayPosition } from "@/lib/types";
 import CropOverlay from "./CropOverlay";
 import { clampCrop, isFullFrame, type CropRect } from "@/lib/crop";
@@ -9,6 +9,7 @@ import { outputFrame, sourceRect, SAFE_AREAS } from "@/lib/framing";
 import { cn, formatDuration } from "@/lib/utils";
 import { resolveOutputSize } from "@/lib/ffmpegArgs";
 import { Camera, Columns2, Grid3x3, Frame, SquareDashed, Maximize2, Minimize2, Play, Pause } from "lucide-react";
+import AiPreviewLayer from "./AiPreviewLayer";
 import ComparisonPreview from "./ComparisonPreview";
 import DraggableTextOverlays from "./DraggableTextOverlays";
 import { trackFeature } from "@/lib/featureTelemetry";
@@ -635,6 +636,24 @@ export default function VideoPreview({
   // Pressed state comes from `.btn[aria-pressed="true"]` (warm brown outline).
   const toolButton = (pressed: boolean) => cn("btn btn-sm", pressed ? "btn-secondary" : "btn-ghost");
 
+  const videoStyle: CSSProperties = {
+            scale: recipe?.mirror ? "-1 1" : undefined,
+            objectFit: appliedCrop ? "fill" : recipe?.framing === "fill" ? "cover" : "contain",
+            filter: recipe
+              ? `brightness(${1 + (recipe.brightness ?? 0)}) contrast(${recipe.contrast ?? 1}) saturate(${recipe.saturation ?? 1})`
+              : undefined,
+            ...(appliedCrop
+              ? {
+                  position: "absolute" as const,
+                  width: `${100 / appliedCrop.width}%`,
+                  height: `${100 / appliedCrop.height}%`,
+                  maxWidth: "none",
+                  left: `${(-appliedCrop.x / appliedCrop.width) * 100}%`,
+                  top: `${(-appliedCrop.y / appliedCrop.height) * 100}%`,
+                }
+              : { width: "100%", height: "100%" }),
+          };
+
   return (
     <>
       <div
@@ -703,23 +722,7 @@ export default function VideoPreview({
           controls={false}
           className={cn("object-contain", isLoading && "invisible")}
           data-testid="preview-video"
-          style={{
-            scale: recipe?.mirror ? "-1 1" : undefined,
-            objectFit: appliedCrop ? "fill" : recipe?.framing === "fill" ? "cover" : "contain",
-            filter: recipe
-              ? `brightness(${1 + (recipe.brightness ?? 0)}) contrast(${recipe.contrast ?? 1}) saturate(${recipe.saturation ?? 1})`
-              : undefined,
-            ...(appliedCrop
-              ? {
-                  position: "absolute" as const,
-                  width: `${100 / appliedCrop.width}%`,
-                  height: `${100 / appliedCrop.height}%`,
-                  maxWidth: "none",
-                  left: `${(-appliedCrop.x / appliedCrop.width) * 100}%`,
-                  top: `${(-appliedCrop.y / appliedCrop.height) * 100}%`,
-                }
-              : { width: "100%", height: "100%" }),
-          }}
+          style={videoStyle}
           onPointerDown={(event) => {
             if (!canPan || !appliedCrop || !previewContainerRef.current) return;
             const frameRect = previewContainerRef.current.getBoundingClientRect();
@@ -789,6 +792,7 @@ export default function VideoPreview({
         >
           <track kind="captions" />
         </video>
+        <AiPreviewLayer videoRef={videoRef} layers={recipe?.aiLayers ?? []} style={videoStyle} />
         </div>
 
         {canPan && (

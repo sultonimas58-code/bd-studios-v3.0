@@ -17,12 +17,14 @@ import {
 import { cn, formatDuration } from "@/lib/utils";
 import type { TextOverlay } from "@/lib/types";
 import { useLanguage } from "./LanguageProvider";
+import { useClipReorder, ReorderStrip } from "./ClipReorder";
 
 export interface TimelineClip {
   id: string;
   name: string;
   duration: number;
   status: "reading" | "ready" | "error";
+  file?: File;
 }
 
 interface Props {
@@ -176,6 +178,7 @@ export default function EditorTimeline({
   const [drag, setDrag] = useState<Drag | null>(null);
   const [selectedClip, setSelectedClip] = useState<string | null>(null);
   const frames = useFilmstrip(file, duration, enabled && !!file);
+  const reorder = useClipReorder(clips.length, (from, to) => onMoveClip?.(from, to));
 
   const end = trimEnd ?? duration;
   const total = (totalDuration ?? duration) > 0 ? (totalDuration ?? duration) : 0;
@@ -485,7 +488,10 @@ export default function EditorTimeline({
                   type="button"
                   className={cn("bd-segment", selectedClip === clip.id && "is-selected")}
                   style={{ flexGrow: Math.max(clip.duration || 1, 0.5) }}
+                  onPointerDown={(event) => reorder.press(index, event)}
+                  onContextMenu={(event) => event.preventDefault()}
                   onClick={() => {
+                    if (reorder.consumeClick()) return;
                     setSelectedClip(clip.id);
                     onSeek(clipStarts?.[index] ?? 0);
                   }}
@@ -547,6 +553,8 @@ export default function EditorTimeline({
         </div>
       </div>
 
+      {reorder.drag && <ReorderStrip clips={clips} drag={reorder.drag} stripRef={reorder.stripRef} />}
+
       <div className="bd-clipbar">
         {onToggleAudio && (
           <button
@@ -591,8 +599,9 @@ export default function EditorTimeline({
               className="bd-clipbar-btn"
               disabled={clipIndex < 0 || clipIndex >= clips.length - 1}
               aria-label={text("Geser klip ke kanan", "Move clip right")}
+              onClick={() => onMoveClip?.(clipIndex, clipIndex + 1)}
             >
-              <ChevronRight size={14} aria-hidden="true" onClick={() => onMoveClip?.(clipIndex, clipIndex + 1)} />
+              <ChevronRight size={14} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -605,7 +614,7 @@ export default function EditorTimeline({
             </button>
           </>
         )}
-        {multi && <span className="bd-clipbar-note">{text("Ketuk klip untuk memilih, lalu geser urutannya.", "Tap a clip to select it, then reorder.")}</span>}
+        {multi && <span className="bd-clipbar-note">{text("Tahan klip lalu geser untuk mengubah urutan.", "Hold a clip and drag to reorder.")}</span>}
       </div>
     </section>
   );

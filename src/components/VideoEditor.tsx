@@ -77,6 +77,8 @@ import JoinClips from "./JoinClips";
 import { useJoinClips } from "@/hooks/useJoinClips";
 import { useAppHeader } from "./AppHeader";
 import SubtitleControl from "./SubtitleControl";
+import SubtitleStudio from "./SubtitleStudio";
+import { useSubtitles } from "@/hooks/useSubtitles";
 import EditorToolDock, { type EditorToolLabel, type PanelTarget } from "./EditorToolDock";
 import EditorTimeline from "./EditorTimeline";
 import AiEditorControl from "./AiEditorControl";
@@ -542,6 +544,19 @@ export default function VideoEditor() {
     [clipStarts, join.clips.length, videoRef]
   );
 
+  const subtitleSources = useMemo(
+    () =>
+      join.clips.length > 1
+        ? join.clips.map((clip, index) => ({ file: clip.file, start: clipStarts[index] ?? 0 }))
+        : file
+          ? [{ file, start: 0 }]
+          : [],
+    [clipStarts, file, join.clips]
+  );
+  const subtitleWidth = resolveOutputSize(recipe).width;
+  const subtitleHeight = resolveOutputSize(recipe).height;
+  const subtitles = useSubtitles(recipe, updateRecipe, subtitleSources, { width: subtitleWidth, height: subtitleHeight });
+
   // Exporting with several clips: stitch them first (stream copy when the
   // clips match), then run the normal export once the joined file is ready.
   const pendingExportRef = useRef(false);
@@ -981,6 +996,7 @@ export default function VideoEditor() {
                 name: clip.file.name,
                 duration: clip.duration,
                 status: clip.status,
+                file: clip.file,
               }))}
               onAddClips={join.add}
               onMoveClip={join.move}
@@ -1305,6 +1321,9 @@ export default function VideoEditor() {
                   isOpen={openSections.subtitle}
                   onToggle={() => toggleSection("subtitle")}
                 >
+                  <div className="mb-4">
+                    <SubtitleStudio studio={subtitles} recipe={recipe} onChange={updateRecipe} onSeek={seekGlobal} />
+                  </div>
                   <SubtitleControl
                     recipe={recipe}
                     onChange={updateRecipe}
@@ -1320,7 +1339,11 @@ export default function VideoEditor() {
                   isOpen={openSections.ai}
                   onToggle={() => toggleSection("ai")}
                 >
-                  <AiEditorControl recipe={recipe} onChange={updateRecipe} />
+                  <AiEditorControl
+                    recipe={recipe}
+                    onChange={updateRecipe}
+                    subtitles={<SubtitleStudio studio={subtitles} recipe={recipe} onChange={updateRecipe} onSeek={seekGlobal} />}
+                  />
                 </AccordionSection>
 
                 <AccordionSection

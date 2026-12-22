@@ -1849,3 +1849,17 @@ html:not(.dark) .bd-home-simple { background: transparent; }
   .bd-local-ai-row { align-items: flex-start; }
   .bd-local-ai-action { flex-direction: column; }
 }
+
+/* AI menus, subtitle list and clip reordering */
+.bd-ai-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.bd-ai-card { display: grid; justify-items: center; gap: 6px; padding: 12px 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 12px; text-align: center; }
+.bd-ai-card.is-on { border-color: var(--accent); background: var(--accent-muted); }
+.bd-ai-input { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--bg); color: var(--text); font-size: 13px; }
+.bd-ai-time { width: 5.5rem; }
+.bd-ai-cues { display: grid; gap: 8px; max-height: 40vh; overflow-y: auto; }
+.bd-segment { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.bd-reorder { display: flex; gap: 6px; overflow-x: auto; padding: 8px; border: 1px solid var(--accent); border-radius: 10px; background: var(--viewer); touch-action: none; }
+.bd-reorder-tile { position: relative; flex: 0 0 52px; height: 52px; overflow: hidden; border-radius: 8px; background: #46465a; }
+.bd-reorder-tile video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.bd-reorder-tile span { position: absolute; left: 3px; bottom: 3px; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, .7); color: #fff; font-size: 10px; font-weight: 700; }
+.bd-reorder-tile.is-lifted { outline: 2px solid #fff; transform: scale(1.1); }

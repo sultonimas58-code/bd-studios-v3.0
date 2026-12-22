@@ -177,9 +177,10 @@ export class AiInferenceSession {
 
   constructor(private readonly session: OrtInferenceSession) {}
 
-  async run(feeds: AiInputFeeds): Promise<AiInferenceOutputs> {
+  /** `fetches` limits the outputs that are copied back. */
+  async run(feeds: AiInputFeeds, fetches?: readonly string[]): Promise<AiInferenceOutputs> {
     if (this.disposed) throw new AiEngineError("Sesi inferensi sudah dilepas.");
-    return this.session.run(feeds);
+    return fetches ? this.session.run(feeds, fetches) : this.session.run(feeds);
   }
 
   async dispose(): Promise<void> {
@@ -190,7 +191,7 @@ export class AiInferenceSession {
   }
 }
 
-export async function loadOnnxModel(source: OnnxModelSource): Promise<AiInferenceSession> {
+export async function loadOnnxModel(source: OnnxModelSource, options: { cpuOnly?: boolean } = {}): Promise<AiInferenceSession> {
   const status = await initializeAiEngine();
   if (status.state !== "ready" || !runtime) {
     throw new AiEngineError(status.error ?? "AI engine belum siap.");
@@ -198,7 +199,7 @@ export async function loadOnnxModel(source: OnnxModelSource): Promise<AiInferenc
 
   try {
     const model = await readModelSource(source);
-    const session = await createSession(model);
+    const session = await createSession(model, options.cpuOnly);
     const managedSession = new AiInferenceSession(session);
     activeSessions.add(managedSession);
     return managedSession;
@@ -208,13 +209,13 @@ export async function loadOnnxModel(source: OnnxModelSource): Promise<AiInferenc
   }
 }
 
-async function createSession(model: ArrayBuffer | Uint8Array): Promise<OrtInferenceSession> {
+async function createSession(model: ArrayBuffer | Uint8Array, cpuOnly = false): Promise<OrtInferenceSession> {
   const ort = runtime;
   if (!ort) throw new AiEngineError("AI engine belum siap.");
 
   const bytes = model instanceof Uint8Array ? model : new Uint8Array(model);
 
-  const providers = resolveExecutionProviders();
+  const providers: ("webgpu" | "wasm")[] = cpuOnly ? ["wasm"] : resolveExecutionProviders();
   const attempts: ("webgpu" | "wasm")[][] = providers[0] === "webgpu" ? [providers, ["wasm"]] : [["wasm"]];
 
   let lastFailure: unknown = null;

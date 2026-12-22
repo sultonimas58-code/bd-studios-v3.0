@@ -75,8 +75,8 @@ export default function LocalAiModels() {
       <p className="bd-local-ai-note">
         <ShieldCheck size={15} aria-hidden="true" />
         {en
-          ? "Inference runs on this device with ONNX Runtime Web. Whisper is packaged as encoder + decoder and needs a tokenizer adapter before subtitle generation is enabled."
-          : "Inferensi berjalan di perangkat ini dengan ONNX Runtime Web. Whisper ditanam sebagai encoder + decoder dan memerlukan adapter tokenizer sebelum pembuatan subtitle diaktifkan."
+          ? "Inference runs on this device with ONNX Runtime Web. Create subtitles from the editor: AI → AI subtitles."
+          : "Inferensi berjalan di perangkat ini dengan ONNX Runtime Web. Buat subtitle dari editor: AI → Subtitle AI."
         }
       </p>
     </section>
