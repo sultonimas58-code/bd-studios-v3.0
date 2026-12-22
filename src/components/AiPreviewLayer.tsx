@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import type { AiLayer } from "@/lib/ai/aiLayers";
 import { loadLocalModel, type LocalModelId } from "@/lib/ai/localModels";
 import { COCO_LABELS, decodeYolo, decodeYunet, matteSize, MODEL_SIZE, SKELETON, toPlanar, type Detection } from "@/lib/ai/vision";
+import { interpolateRife } from "@/lib/ai/rife";
 
 interface Props {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -118,7 +119,7 @@ async function drawLayer(layer: AiLayer, frame: HTMLCanvasElement, out: CanvasRe
 export default function AiPreviewLayer({ videoRef, layers, style }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
-  const active = layers.filter((layer) => layer.enabled && VISION.has(layer.kind));
+  const active = layers.filter((layer) => layer.enabled && (VISION.has(layer.kind) || layer.kind === "rife"));
   const key = JSON.stringify(active);
 
   useEffect(() => {
@@ -128,6 +129,7 @@ export default function AiPreviewLayer({ videoRef, layers, style }: Props) {
     let stopped = false;
     let timer = 0;
     let shown = "";
+    let previousFrame: ImageData | null = null;
 
     const tick = async () => {
       const video = videoRef.current;
@@ -141,14 +143,26 @@ export default function AiPreviewLayer({ videoRef, layers, style }: Props) {
             const frame = surface(Math.round(video.videoWidth * scale), Math.round(video.videoHeight * scale));
             frame.context.drawImage(video, 0, 0, frame.canvas.width, frame.canvas.height);
             const next = surface(frame.canvas.width, frame.canvas.height);
+            const rife = current.find((layer) => layer.kind === "rife");
+            if (rife && !previousFrame) next.context.drawImage(frame.canvas, 0, 0);
+            if (rife && previousFrame && previousFrame.width === frame.canvas.width && previousFrame.height === frame.canvas.height) {
+              const intermediate = await interpolateRife(previousFrame, frame.context.getImageData(0, 0, frame.canvas.width, frame.canvas.height));
+              next.context.globalAlpha = Number(rife.params.strength ?? 70) / 100;
+              next.context.drawImage(frame.canvas, 0, 0);
+              const intermediateCanvas = surface(intermediate.width, intermediate.height);
+              intermediateCanvas.context.putImageData(intermediate, 0, 0);
+              next.context.drawImage(intermediateCanvas.canvas, 0, 0, next.canvas.width, next.canvas.height);
+              next.context.globalAlpha = 1;
+            }
             // Background replacement goes underneath the outlines.
-            for (const layer of [...current].sort((a, b) => Number(b.kind === "modnet") - Number(a.kind === "modnet"))) {
+            for (const layer of [...current].filter((item) => item.kind !== "rife").sort((a, b) => Number(b.kind === "modnet") - Number(a.kind === "modnet"))) {
               await drawLayer(layer, frame.canvas, next.context, video.paused);
             }
             if (stopped) return;
             canvas.width = next.canvas.width;
             canvas.height = next.canvas.height;
             canvas.getContext("2d")!.drawImage(next.canvas, 0, 0);
+            previousFrame = frame.context.getImageData(0, 0, frame.canvas.width, frame.canvas.height);
             shown = stamp;
             setError("");
           } catch (cause) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, ChevronLeft, PersonStanding, ScanFace, ScanSearch, Scissors, Sparkles } from "lucide-react";
+import { Captions, ChevronLeft, Film, PersonStanding, ScanFace, ScanSearch, Scissors, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { createAiLayer, AI_LAYER_DESCRIPTIONS, type AiLayer, type AiLayerKind } from "@/lib/ai/aiLayers";
@@ -13,18 +13,17 @@ interface Props {
   subtitles: ReactNode;
 }
 
-const ICONS: Record<Exclude<AiLayerKind, "rife">, typeof Captions> = {
+const ICONS: Record<AiLayerKind, typeof Captions> = {
   whisper: Captions,
   face: ScanFace,
   yolo: ScanSearch,
   pose: PersonStanding,
   modnet: Scissors,
   realesrgan: Sparkles,
+  rife: Film,
 };
 
-// Only expose engines that are bundled and executable in this web/APK build.
-// RIFE remains intentionally hidden until its model and export path ship.
-const ORDER: Array<Exclude<AiLayerKind, "rife">> = ["whisper", "face", "yolo", "pose", "modnet", "realesrgan"];
+const ORDER: AiLayerKind[] = ["whisper", "rife", "face", "yolo", "pose", "modnet", "realesrgan"];
 
 /** One menu per AI tool, each with its own settings underneath. */
 export default function AiEditorControl({ recipe, onChange, subtitles }: Props) {
@@ -72,6 +71,28 @@ export default function AiEditorControl({ recipe, onChange, subtitles }: Props) 
           <input type="checkbox" checked={recipe.upscaleEnhancement} onChange={(e) => onChange({ upscaleEnhancement: e.target.checked, ...(e.target.checked ? { sharpness: 0 } : {}) })} />
           {text("Pakai kejernihan AI saat ekspor (hasil terlihat pada video hasil ekspor, bukan di preview)", "Use AI clarity on export (visible in the exported video, not in the preview)")}
         </label>
+      )}
+
+      {open === "rife" && (
+        <>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={!!layer?.enabled} onChange={(e) => save({ ...(layer ?? createAiLayer("rife")), enabled: e.target.checked })} />
+            {text("Tampilkan frame antara RIFE di preview", "Show RIFE interpolated frames in preview")}
+          </label>
+          {layer?.enabled && (
+            <div className="space-y-2 text-xs">
+              <label className="block">
+                {text("Kekuatan frame antara", "Interpolated-frame strength")} {Number(layer.params.strength ?? 70)}%
+                <input type="range" className="w-full" min={10} max={100} step={5} value={Number(layer.params.strength ?? 70)} onChange={(e) => param("strength", Number(e.target.value))} />
+              </label>
+              <label className="block">
+                {text("Frame tambahan", "Extra frames")} {Number(layer.params.frames ?? 1)}
+                <input type="range" className="w-full" min={1} max={2} step={1} value={Number(layer.params.frames ?? 1)} onChange={(e) => param("frames", Number(e.target.value))} />
+              </label>
+            </div>
+          )}
+          <p className="text-[11px] text-[var(--muted)]">{text("Model RIFE MIT dibundel langsung di aplikasi. Preview menggunakan pasangan frame yang berurutan; ekspor FFmpeg tetap memakai video asli.", "The MIT RIFE model is bundled in the app. Preview uses adjacent frame pairs; FFmpeg export still uses the original video.")}</p>
+        </>
       )}
 
       {vision && (
