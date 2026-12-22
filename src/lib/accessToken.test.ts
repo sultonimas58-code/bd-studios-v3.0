@@ -59,6 +59,39 @@ describe("BD signed access token", () => {
     expect(result).toEqual({ ok: false, reason: "invalid" });
   });
 
+  it("falls back to pure-JS Ed25519 when Web Crypto does not support Ed25519", async () => {
+    const subtle = webcrypto.subtle;
+    vi.stubGlobal("crypto", {
+      subtle: {
+        digest: subtle.digest.bind(subtle),
+        importKey: vi.fn().mockRejectedValue(new Error("Ed25519 is not supported")),
+      },
+    });
+    const result = await validateAccessToken(makeToken(), fixedNow);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.tokenHash).toHaveLength(64);
+  });
+
+  it("falls back when Web Crypto is unavailable", async () => {
+    vi.stubGlobal("crypto", undefined);
+    const result = await validateAccessToken(makeToken(), fixedNow);
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects a tampered signature in the pure-JS fallback", async () => {
+    const subtle = webcrypto.subtle;
+    vi.stubGlobal("crypto", {
+      subtle: {
+        digest: subtle.digest.bind(subtle),
+        importKey: vi.fn().mockRejectedValue(new Error("Ed25519 is not supported")),
+      },
+    });
+    const valid = makeToken();
+    const altered = `${valid.slice(0, -1)}${valid.endsWith("0") ? "1" : "0"}`;
+    const result = await validateAccessToken(altered, fixedNow);
+    expect(result).toEqual({ ok: false, reason: "invalid" });
+  });
+
   it("accepts a token signed by the repository generator key with no public-key env", async () => {
     vi.stubEnv("NEXT_PUBLIC_TOKEN_SIGNING_PUBLIC_KEY", "");
     const generatorFixture = "BD-01PU5P320XLM271536VRGXQ0115853Q20KJ270TRO8SO0TRTSSO4a1a057f37ac64718a9a9c8478eb386f879a398a17653d80e43041c554e0730c917a5ce8a11ea5d72a2cb8be05df93811e375609cc7a720a4389761b856e3e07";
