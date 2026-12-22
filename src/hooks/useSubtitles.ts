@@ -48,7 +48,7 @@ export function useSubtitles(
       const cues = await generateSubtitles(sources, { language, signal: abort.signal, onProgress: setProgress });
       if (abort.signal.aborted) return;
       if (cues.length === 0) {
-        setNotice({ error: true, id: "Tidak ada ucapan yang terdeteksi pada video ini.", en: "No speech was detected in this video." });
+        setNotice({ error: true, id: "Tidak ada ucapan yang terdeteksi, atau format audio video ini tidak bisa dibaca perangkat.", en: "No speech was detected, or this device can't read the video's audio format." });
         return;
       }
       const others = latest.current.textOverlays.filter((overlay) => !isSubtitle(overlay));
