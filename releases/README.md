@@ -7,7 +7,8 @@ Folder ini menyimpan metadata rilis APK. Binary APK tidak disimpan di Git karena
 - Varian: debug APK untuk instalasi langsung pada perangkat Android
 - Application ID: `com.bdstudios.app`
 - Version code: `55`
-- Ukuran build lokal dan SHA-256: isi setelah APK v4.1.2 dibangun
+- Ukuran build lokal: `141684522` bytes
+- SHA-256: lihat [`BD-Studios-v4.1.2-debug.sha256`](./BD-Studios-v4.1.2-debug.sha256)
 - Binary: dibuat dari source terbaru; file APK tidak di-commit
 
 ## BD Studios v4.1.0
