@@ -13,6 +13,7 @@ import {
 } from "@/lib/ai/subtitles";
 import { MAX_TEXT_OVERLAYS } from "@/lib/project";
 import type { EditRecipe } from "@/lib/types";
+import type { CaptionCue } from "@/lib/captions";
 
 /** Lives in the editor, so closing a panel does not stop a running transcription. */
 export function useSubtitles(
@@ -26,6 +27,7 @@ export function useSubtitles(
   const [progress, setProgress] = useState<SubtitleProgress | null>(null);
   const [notice, setNotice] = useState<{ error: boolean; id: string; en: string } | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const streamedCues = useRef<CaptionCue[]>([]);
   // A transcription outlives many renders; it must add to the newest edit.
   const latest = useRef(recipe);
   useEffect(() => {
@@ -43,9 +45,27 @@ export function useSubtitles(
     const abort = new AbortController();
     controller.current = abort;
     setNotice(null);
+    streamedCues.current = [];
     setProgress({ stage: "model", fraction: 0 });
     try {
-      const cues = await generateSubtitles(sources, { language, signal: abort.signal, onProgress: setProgress });
+      const cues = await generateSubtitles(sources, {
+        language,
+        signal: abort.signal,
+        onProgress: setProgress,
+        onCues: (next) => {
+          streamedCues.current = [...streamedCues.current, ...next];
+          const current = latest.current;
+          const others = current.textOverlays.filter((overlay) => !isSubtitle(overlay));
+          const added = subtitleOverlays(
+            streamedCues.current,
+            style,
+            size.width,
+            size.height,
+            MAX_TEXT_OVERLAYS - others.length
+          );
+          updateRecipe({ textOverlays: [...others, ...added] });
+        },
+      });
       if (abort.signal.aborted) return;
       if (cues.length === 0) {
         setNotice({ error: true, id: "Tidak ada ucapan yang terdeteksi, atau format audio video ini tidak bisa dibaca perangkat.", en: "No speech was detected, or this device can't read the video's audio format." });

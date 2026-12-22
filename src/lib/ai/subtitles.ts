@@ -57,7 +57,13 @@ async function fetchAsset(name: string): Promise<Response> {
 
 export async function generateSubtitles(
   sources: SubtitleSource[],
-  options: { language: string; signal: AbortSignal; onProgress: (progress: SubtitleProgress) => void }
+  options: {
+    language: string;
+    signal: AbortSignal;
+    onProgress: (progress: SubtitleProgress) => void;
+    /** Called as soon as a timed cue is decoded, before the full job finishes. */
+    onCues?: (cues: CaptionCue[]) => void;
+  }
 ): Promise<CaptionCue[]> {
   const { signal, onProgress } = options;
   const check = () => {
@@ -105,7 +111,9 @@ export async function generateSubtitles(
         signal,
         onProgress: (fraction) => onProgress({ stage: "transcribe", fraction: (index + fraction) / sources.length }),
       });
-      cues.push(...found.map((cue) => ({ ...cue, start: cue.start + source.start, end: cue.end + source.start })));
+      const shifted = found.map((cue) => ({ ...cue, start: cue.start + source.start, end: cue.end + source.start }));
+      cues.push(...shifted);
+      options.onCues?.(shifted);
     }
     return cues;
   } finally {

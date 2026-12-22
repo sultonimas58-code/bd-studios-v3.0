@@ -8,7 +8,7 @@ APK BD Studios memakai pola yang sama dengan BD Cut 2: aplikasi web Next.js di-*
 | --- | --- |
 | Nama aplikasi | BD Studios |
 | Application ID | `com.bdstudios.app` |
-| Versi | `4.1.2` (versionCode 55) |
+| Versi | `4.1.3` (versionCode 56) |
 | minSdk | 24 (Android 7.0) |
 | compileSdk / targetSdk | 36 |
 | Web directory | `out/` |
@@ -53,7 +53,7 @@ Hasil build:
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Untuk distribusi v4.1.2, nama berkas APK debug yang disarankan adalah `BD-Studios-v4.1.2-debug.apk`. APK hasil build lokal diberikan terpisah dan tidak otomatis di-commit ke repository.
+Untuk distribusi v4.1.3, nama berkas APK debug yang disarankan adalah `BD-Studios-v4.1.3-debug.apk`. APK hasil build lokal diberikan terpisah dan tidak otomatis di-commit ke repository.
 
 Langkah manual yang setara:
 
