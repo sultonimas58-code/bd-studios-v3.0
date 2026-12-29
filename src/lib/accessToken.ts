@@ -7,9 +7,7 @@ const SESSION_STORAGE_KEY = "bd-studios-access-session-v1";
 const REDEEMED_STORAGE_KEY = "bd-studios-redeemed-tokens-v1";
 const CORE_LENGTH = 51;
 const SIGNATURE_HEX_LENGTH = 128;
-const DEFAULT_TOKEN_SIGNING_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAYAxQ4dYJfm46ofZc+DEZgRdDw3tZ94sUW5YdXvKfpDk=
------END PUBLIC KEY-----";
+const DEFAULT_TOKEN_SIGNING_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAYAxQ4dYJfm46ofZc+DEZgRdDw3tZ94sUW5YdXvKfpDk=\n-----END PUBLIC KEY-----";
 const ED25519_SPKI_PREFIX = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
 
 export type TokenValidation =
@@ -24,9 +22,7 @@ export interface AccessSession {
 }
 
 function normalizedPublicKey(): string {
-  return (process.env.NEXT_PUBLIC_TOKEN_SIGNING_PUBLIC_KEY || DEFAULT_TOKEN_SIGNING_PUBLIC_KEY).replace(/\
-/g, "
-").trim();
+  return (process.env.NEXT_PUBLIC_TOKEN_SIGNING_PUBLIC_KEY || DEFAULT_TOKEN_SIGNING_PUBLIC_KEY).replace(/\\n/g, "\n").trim();
 }
 
 function base64ToBytes(value: string): Uint8Array {
