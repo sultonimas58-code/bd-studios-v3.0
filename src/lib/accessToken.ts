@@ -1,7 +1,7 @@
 import { ed25519 } from "@noble/curves/ed25519";
 import { sha256 } from "@noble/hashes/sha256";
 
-export const TOKEN_TTL_SECONDS = 72 * 60 * 60;
+export const TOKEN_TTL_SECONDS = 72 * 60 * 60; // Legacy constant retained for compatibility.\nexport const ALLOWED_TOKEN_DURATIONS_DAYS = Object.freeze([3, 7, 30, 100] as const);
 const SESSION_STORAGE_KEY = "bd-studios-access-session-v1";
 const REDEEMED_STORAGE_KEY = "bd-studios-redeemed-tokens-v1";
 const CORE_LENGTH = 51;
@@ -133,7 +133,7 @@ export async function validateAccessToken(input: string, nowMs = Date.now()): Pr
   const issuedAt = Number.parseInt(timestamps.slice(0, 7), 36);
   const expiresAt = Number.parseInt(timestamps.slice(7), 36);
   if (!Number.isSafeInteger(issuedAt) || !Number.isSafeInteger(expiresAt)) return { ok: false, reason: "invalid" };
-  if (expiresAt - issuedAt !== TOKEN_TTL_SECONDS) return { ok: false, reason: "invalid" };
+  const durationSeconds = expiresAt - issuedAt;\n  const allowedDurations = ALLOWED_TOKEN_DURATIONS_DAYS.map((days) => days * 24 * 60 * 60);\n  if (!allowedDurations.includes(durationSeconds)) return { ok: false, reason: "invalid" };
   const nowSeconds = Math.floor(nowMs / 1000);
   if (issuedAt > nowSeconds + 300) return { ok: false, reason: "future" };
   if (nowSeconds >= expiresAt) return { ok: false, reason: "expired" };
