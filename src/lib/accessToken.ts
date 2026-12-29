@@ -1,12 +1,15 @@
 import { ed25519 } from "@noble/curves/ed25519";
 import { sha256 } from "@noble/hashes/sha256";
 
-export const TOKEN_TTL_SECONDS = 72 * 60 * 60;
+export const TOKEN_TTL_SECONDS = 72 * 60 * 60; // Legacy constant retained for compatibility.
+export const ALLOWED_TOKEN_DURATIONS_DAYS = Object.freeze([3, 7, 30, 100] as const);
 const SESSION_STORAGE_KEY = "bd-studios-access-session-v1";
 const REDEEMED_STORAGE_KEY = "bd-studios-redeemed-tokens-v1";
 const CORE_LENGTH = 51;
 const SIGNATURE_HEX_LENGTH = 128;
-const DEFAULT_TOKEN_SIGNING_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAYAxQ4dYJfm46ofZc+DEZgRdDw3tZ94sUW5YdXvKfpDk=\n-----END PUBLIC KEY-----";
+const DEFAULT_TOKEN_SIGNING_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAYAxQ4dYJfm46ofZc+DEZgRdDw3tZ94sUW5YdXvKfpDk=
+-----END PUBLIC KEY-----";
 const ED25519_SPKI_PREFIX = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
 
 export type TokenValidation =
@@ -21,7 +24,9 @@ export interface AccessSession {
 }
 
 function normalizedPublicKey(): string {
-  return (process.env.NEXT_PUBLIC_TOKEN_SIGNING_PUBLIC_KEY || DEFAULT_TOKEN_SIGNING_PUBLIC_KEY).replace(/\\n/g, "\n").trim();
+  return (process.env.NEXT_PUBLIC_TOKEN_SIGNING_PUBLIC_KEY || DEFAULT_TOKEN_SIGNING_PUBLIC_KEY).replace(/\
+/g, "
+").trim();
 }
 
 function base64ToBytes(value: string): Uint8Array {
@@ -133,7 +138,9 @@ export async function validateAccessToken(input: string, nowMs = Date.now()): Pr
   const issuedAt = Number.parseInt(timestamps.slice(0, 7), 36);
   const expiresAt = Number.parseInt(timestamps.slice(7), 36);
   if (!Number.isSafeInteger(issuedAt) || !Number.isSafeInteger(expiresAt)) return { ok: false, reason: "invalid" };
-  if (expiresAt - issuedAt !== TOKEN_TTL_SECONDS) return { ok: false, reason: "invalid" };
+  const durationSeconds = expiresAt - issuedAt;
+  const allowedDurations = ALLOWED_TOKEN_DURATIONS_DAYS.map((days) => days * 24 * 60 * 60);
+  if (!allowedDurations.includes(durationSeconds)) return { ok: false, reason: "invalid" };
   const nowSeconds = Math.floor(nowMs / 1000);
   if (issuedAt > nowSeconds + 300) return { ok: false, reason: "future" };
   if (nowSeconds >= expiresAt) return { ok: false, reason: "expired" };
