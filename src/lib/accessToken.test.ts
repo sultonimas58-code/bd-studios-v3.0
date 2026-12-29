@@ -40,6 +40,18 @@ describe("BD signed access token", () => {
     }
   });
 
+  it.each([3, 7, 30, 100])("accepts a valid signed %i-day license", async (days) => {
+    const expiry = issuedAt + days * 24 * 60 * 60;
+    const result = await validateAccessToken(makeToken(issuedAt, expiry), fixedNow);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.expiresAt - result.issuedAt).toBe(days * 24 * 60 * 60);
+  });
+
+  it("rejects unsupported license durations", async () => {
+    const result = await validateAccessToken(makeToken(issuedAt, issuedAt + 5 * 24 * 60 * 60), fixedNow);
+    expect(result).toEqual({ ok: false, reason: "invalid" });
+  });
+
   it("rejects a token at its expiry time", async () => {
     const result = await validateAccessToken(makeToken(), expiresAt * 1000);
     expect(result).toEqual({ ok: false, reason: "expired" });
